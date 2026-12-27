@@ -767,6 +767,7 @@ describe('Barber profile approval SMS (172833) & non-disruptive profile editing'
     const usersService = new UsersService(
       userRepo,
       profileRepo,
+      undefined,
       baleNotificationService as any,
     );
 

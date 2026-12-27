@@ -18,6 +18,7 @@ export const endpoints = {
     detail: (id: number) => `/users/${id}`,
     remove: (id: number) => `/users/${id}`,
     edit: `/users/me`,
+    adminEdit: (id: number) => `/users/${id}/admin`,
   },
 
   locations: {

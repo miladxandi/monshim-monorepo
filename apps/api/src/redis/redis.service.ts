@@ -10,6 +10,7 @@ import { createClient, RedisClientType } from 'redis';
 export class RedisService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
   private client: RedisClientType;
+  private heartbeat?: NodeJS.Timeout;
 
   async onModuleInit() {
     const redisDb = Number(process.env.REDIS_DB ?? 0);
@@ -35,6 +36,15 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
 
     await this.client.connect();
 
+    // اتصال بی‌کار به Redis (روی WSL در لوکال) هر ~۱۵ ثانیه با ECONNRESET
+    // قطع می‌شود؛ PING دوره‌یاری سوکت را گرم نگه می‌دارد.
+    this.heartbeat = setInterval(() => {
+      if (this.client?.isReady) {
+        void this.client.ping().catch(() => undefined);
+      }
+    }, 10_000);
+    this.heartbeat.unref();
+
     this.logger.log(`Redis connected (database: ${redisDb})`);
   }
 
@@ -57,6 +67,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
    * اگر اتصال برقرار نشده باشد (مثلاً Redis در دسترس نبوده) بی‌خطر است.
    */
   async onModuleDestroy() {
+    if (this.heartbeat) clearInterval(this.heartbeat);
     if (!this.client?.isOpen) return;
 
     try {

@@ -2,7 +2,7 @@ import { api } from '@/services/api/client';
 import { endpoints } from '@/services/api/endpoints';
 import { ApiListResponse } from '@/services/api/types';
 
-import { UserResponse } from './types';
+import { AdminUserEditDto, UserResponse } from './types';
 
 export async function usersList(query: { page: number; search: string }) {
   const { data } = await api.get<ApiListResponse<UserResponse>>(
@@ -27,6 +27,12 @@ export async function editUser(dto: {
   cityId?: number;
 }) {
   const { data } = await api.patch(endpoints.users.edit, dto);
+
+  return data;
+}
+
+export async function editUserAsAdmin(id: number, dto: AdminUserEditDto) {
+  const { data } = await api.patch(endpoints.users.adminEdit(id), dto);
 
   return data;
 }
