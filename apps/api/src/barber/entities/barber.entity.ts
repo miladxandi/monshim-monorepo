@@ -12,7 +12,6 @@ import {
   OneToMany,
   OneToOne,
   PrimaryGeneratedColumn,
-  Unique,
   UpdateDateColumn,
 } from 'typeorm';
 
@@ -69,7 +68,6 @@ export function getBarberChangedFieldLabels(
 }
 
 @Entity()
-@Unique(['referralCode'])
 export class BarberProfile {
   @PrimaryGeneratedColumn('uuid')
   id: string;

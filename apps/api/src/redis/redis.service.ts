@@ -22,6 +22,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
 
     this.client = createClient({
       database: redisDb,
+      password: process.env.REDIS_PASSWORD || undefined,
       socket: {
         host: process.env.REDIS_HOST,
         port: Number(process.env.REDIS_PORT),
