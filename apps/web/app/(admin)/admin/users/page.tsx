@@ -38,6 +38,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useDebounce } from '@/hooks/use-debounce';
+import { planAdminUserEditConfirmation } from '@/lib/admin-user-edit-guard';
 import { isoToJalali, jalaliToIso } from '@/lib/date-utils';
 import { toFa } from '@/lib/jalali';
 import {
@@ -117,32 +118,62 @@ function EditUserDialog({
     setValue('roles', next, { shouldValidate: true });
   };
 
+  /**
+   * حذف نقش یا غیرفعال‌سازی حساب یک‌کلیکی نباشد: همین دو حالت اول از مدیر
+   * تأیید صریح گرفته می‌شود و بقیهٔ ویرایش‌ها مستقیم ذخیره می‌گردند.
+   */
+  const [pendingRiskyEdit, setPendingRiskyEdit] = useState<{
+    values: EditFormValues;
+    strippedRoles: string[];
+    deactivating: boolean;
+  } | null>(null);
+
+  const applyEdit = async (values: EditFormValues) => {
+    if (!user) return;
+    await editUser.mutateAsync({
+      id: user.id,
+      dto: {
+        fullName: values.fullName.trim(),
+        phone: values.phone.trim(),
+        birthDate: jalaliToIso(values.birthDate ?? '') ?? null,
+        roles: values.roles,
+        isActive: values.isActive,
+      },
+    });
+    onOpenChange(false);
+  };
+
   const onSubmit = handleSubmit(async values => {
     if (!user) return;
-    try {
-      await editUser.mutateAsync({
-        id: user.id,
-        dto: {
-          fullName: values.fullName.trim(),
-          phone: values.phone.trim(),
-          birthDate: jalaliToIso(values.birthDate ?? '') ?? null,
-          roles: values.roles,
-          isActive: values.isActive,
-        },
+    const decision = planAdminUserEditConfirmation({
+      currentRoles: user.roles,
+      nextRoles: values.roles,
+      currentIsActive: user.isActive,
+      nextIsActive: values.isActive,
+    });
+    if (decision.requiresConfirmation) {
+      setPendingRiskyEdit({
+        values,
+        strippedRoles: decision.strippedRoles,
+        deactivating: decision.deactivating,
       });
-      onOpenChange(false);
+      return;
+    }
+    try {
+      await applyEdit(values);
     } catch {
       /* toast نمایش داده شده؛ dialog باز می‌ماند */
     }
   });
 
   return (
-    <Dialog
-      open={Boolean(user)}
-      onOpenChange={open => {
-        if (!open) onOpenChange(false);
-      }}
-    >
+    <>
+      <Dialog
+        open={Boolean(user)}
+        onOpenChange={open => {
+          if (!open) onOpenChange(false);
+        }}
+      >
       <DialogContent className="max-w-md rounded-3xl">
         <DialogHeader>
           <DialogTitle>ویرایش کاربر</DialogTitle>
@@ -233,7 +264,51 @@ function EditUserDialog({
           </DialogFooter>
         </FormProvider>
       </DialogContent>
-    </Dialog>
+      </Dialog>
+      <ConfirmDialog
+        open={Boolean(pendingRiskyEdit)}
+        onOpenChange={open => {
+          if (!open) setPendingRiskyEdit(null);
+        }}
+        title={
+          pendingRiskyEdit?.deactivating
+            ? 'غیرفعال‌سازی حساب کاربر'
+            : 'حذف نقش‌های کاربر'
+        }
+        description={
+          pendingRiskyEdit && user ? (
+            <>
+              {pendingRiskyEdit.strippedRoles.length > 0 ? (
+                <p className="mb-2">
+                  نقش/نقش‌های{' '}
+                  <b dir="rtl">
+                    {pendingRiskyEdit.strippedRoles
+                      .map(r => ROLE_LABELS[r] ?? r)
+                      .join('، ')}
+                  </b>{' '}
+                  از «{user.fullName}» برداشته می‌شود.
+                </p>
+              ) : null}
+              {pendingRiskyEdit.deactivating ? (
+                <p className="mb-2">
+                  حساب «{user.fullName}» غیرفعال می‌شود؛ ورود کاربر مسدود و
+                  حساب او عملاً BLOCK می‌گردد.
+                </p>
+              ) : null}
+              <p>آیا از ذخیره این تغییرات مطمئن هستید؟</p>
+            </>
+          ) : null
+        }
+        confirmLabel="تأیید و ذخیره تغییرات"
+        pendingLabel="در حال ذخیره..."
+        onConfirm={async () => {
+          if (!pendingRiskyEdit) return;
+          await applyEdit(pendingRiskyEdit.values);
+          setPendingRiskyEdit(null);
+        }}
+        isPending={editUser.isPending}
+      />
+    </>
   );
 }
 
