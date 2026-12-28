@@ -1,18 +1,33 @@
 'use client';
 
+import { zodResolver } from '@hookform/resolvers/zod';
 import { MoreHorizontalIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
+import { z } from 'zod';
 
+import { BirthDatePicker } from '@/components/form/birth-date-picker';
+import FormProvider from '@/components/form/form-provider';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import CustomPagination from '@/components/shared/custom-pagination';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import {
   Table,
   TableBody,
@@ -23,15 +38,210 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useDebounce } from '@/hooks/use-debounce';
-import { isoToJalali } from '@/lib/date-utils';
+import { isoToJalali, jalaliToIso } from '@/lib/date-utils';
 import { toFa } from '@/lib/jalali';
-import { useDeleteUser, useUsersList } from '@/services/features/users/hooks';
+import {
+  useDeleteUser,
+  useEditUserAsAdmin,
+  useUsersList,
+} from '@/services/features/users/hooks';
 import { UserResponse } from '@/services/features/users/types';
+
+const IRAN_PHONE_REGEX = /^09\d{9}$/;
+
+const ROLE_LABELS: Record<string, string> = {
+  user: 'کاربر',
+  admin: 'مدیر',
+  barber: 'آرایشگر',
+};
+
+const editSchema = z.object({
+  fullName: z
+    .string()
+    .min(1, 'نام و نام خانوادگی الزامی است')
+    .max(120, 'حداکثر ۱۲۰ نویسه'),
+  phone: z
+    .string()
+    .length(11, 'شماره موبایل معتبر نیست')
+    .regex(IRAN_PHONE_REGEX, 'شماره موبایل معتبر نیست'),
+  birthDate: z.string().optional(),
+  roles: z
+    .array(z.string())
+    .min(1, 'حداقل یک نقش را انتخاب کنید'),
+  isActive: z.boolean(),
+});
+
+type EditFormValues = z.infer<typeof editSchema>;
+
+function EditUserDialog({
+  user,
+  onOpenChange,
+}: {
+  user: UserResponse | null;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const editUser = useEditUserAsAdmin();
+  const methods = useForm<EditFormValues>({
+    resolver: zodResolver(editSchema),
+    defaultValues: {
+      fullName: '',
+      phone: '',
+      birthDate: '',
+      roles: ['user'],
+      isActive: true,
+    },
+  });
+  const { register, reset, control, setValue, handleSubmit, formState } =
+    methods;
+  const errors = formState.errors;
+
+  const roles = useWatch({ control, name: 'roles' }) ?? [];
+  const isActive = Boolean(useWatch({ control, name: 'isActive' }));
+
+  useEffect(() => {
+    if (!user) return;
+    reset({
+      fullName: user.fullName,
+      phone: user.phone,
+      birthDate: isoToJalali(user.birthDate) || '',
+      roles: [...user.roles],
+      isActive: user.isActive,
+    });
+  }, [user, reset]);
+
+  const toggleRole = (role: string) => {
+    const current = roles ?? [];
+    const next = current.includes(role)
+      ? current.filter(r => r !== role)
+      : [...current, role];
+    setValue('roles', next, { shouldValidate: true });
+  };
+
+  const onSubmit = handleSubmit(async values => {
+    if (!user) return;
+    try {
+      await editUser.mutateAsync({
+        id: user.id,
+        dto: {
+          fullName: values.fullName.trim(),
+          phone: values.phone.trim(),
+          birthDate: jalaliToIso(values.birthDate ?? '') ?? null,
+          roles: values.roles,
+          isActive: values.isActive,
+        },
+      });
+      onOpenChange(false);
+    } catch {
+      /* toast نمایش داده شده؛ dialog باز می‌ماند */
+    }
+  });
+
+  return (
+    <Dialog
+      open={Boolean(user)}
+      onOpenChange={open => {
+        if (!open) onOpenChange(false);
+      }}
+    >
+      <DialogContent className="max-w-md rounded-3xl">
+        <DialogHeader>
+          <DialogTitle>ویرایش کاربر</DialogTitle>
+          <DialogDescription>
+            با تغییر شماره موبایل، ورود و پیامک‌های بعدی کاربر با شمارهٔ جدید
+            انجام می‌شود و رکوردهای باشگاه مشتریان او هم به‌روز می‌گردند.
+          </DialogDescription>
+        </DialogHeader>
+
+        <FormProvider
+          methods={methods}
+          onSubmit={onSubmit}
+          className="space-y-4"
+        >
+          <div className="space-y-1">
+            <label className="text-sm font-medium">نام و نام خانوادگی</label>
+            <Input dir="rtl" {...register('fullName')} />
+            <FieldError errors={[errors.fullName]} />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-sm font-medium">شماره موبایل</label>
+            <Input
+              dir="ltr"
+              inputMode="numeric"
+              maxLength={11}
+              placeholder="09123456789"
+              {...register('phone')}
+              className="text-center"
+            />
+            <FieldError errors={[errors.phone]} />
+          </div>
+
+          <BirthDatePicker name="birthDate" label="تاریخ تولد" />
+
+          <div className="space-y-1">
+            <label className="text-sm font-medium">نقش‌ها</label>
+            <div className="flex flex-wrap gap-2">
+              {Object.entries(ROLE_LABELS).map(([role, label]) => {
+                const selected = roles.includes(role);
+                return (
+                  <Button
+                    key={role}
+                    type="button"
+                    variant={selected ? 'default' : 'outline'}
+                    size="sm"
+                    className="rounded-full"
+                    onClick={() => toggleRole(role)}
+                  >
+                    {label}
+                  </Button>
+                );
+              })}
+            </div>
+            <FieldError errors={[errors.roles]} />
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl border border-gray-100 bg-gray-50 px-3 py-2">
+            <label className="text-sm font-medium" htmlFor="user-active">
+              حساب فعال (غیرفعال‌سازی = مسدودسازی ورود کاربر)
+            </label>
+            <Switch
+              id="user-active"
+              checked={isActive}
+              onCheckedChange={next =>
+                setValue('isActive', next, { shouldValidate: true })
+              }
+            />
+          </div>
+
+          <DialogFooter className="gap-2 sm:justify-start">
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1"
+              disabled={editUser.isPending}
+              onClick={() => onOpenChange(false)}
+            >
+              انصراف
+            </Button>
+            <Button
+              type="submit"
+              className="flex-1"
+              disabled={editUser.isPending}
+            >
+              {editUser.isPending ? 'در حال ذخیره...' : 'ذخیره تغییرات'}
+            </Button>
+          </DialogFooter>
+        </FormProvider>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export default function Users() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [userToDelete, setUserToDelete] = useState<UserResponse | null>(null);
+  const [userToEdit, setUserToEdit] = useState<UserResponse | null>(null);
   const deleteUser = useDeleteUser();
 
   const debouncedSearch = useDebounce(search, 500);
@@ -75,7 +285,7 @@ export default function Users() {
                 <TableCell>
                   {user.birthDate ? toFa(isoToJalali(user.birthDate)) || '—' : '—'}
                 </TableCell>
-                <TableCell>{user.roles.join(' - ')}</TableCell>
+                <TableCell>{user.roles.map(r => ROLE_LABELS[r] ?? r).join(' - ')}</TableCell>
                 <TableCell className="text-right">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -85,7 +295,9 @@ export default function Users() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      {/* <DropdownMenuItem>ویرایش</DropdownMenuItem> */}
+                      <DropdownMenuItem onSelect={() => setUserToEdit(user)}>
+                        ویرایش کاربر
+                      </DropdownMenuItem>
                       <DropdownMenuItem
                         variant="destructive"
                         onSelect={() => setUserToDelete(user)}
@@ -133,6 +345,12 @@ export default function Users() {
           setUserToDelete(null);
         }}
         isPending={deleteUser.isPending}
+      />
+      <EditUserDialog
+        user={userToEdit}
+        onOpenChange={open => {
+          if (!open) setUserToEdit(null);
+        }}
       />
     </div>
   );

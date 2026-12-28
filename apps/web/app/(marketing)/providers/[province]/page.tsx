@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import DirectoryPage, {
   directoryMetadata,
 } from '@/components/marketing/providers/directory-page';
+import { decodeLocationSlug } from '@/lib/provider-location-path';
 import { getLocations } from '@/lib/provider-locations';
 
 export const revalidate = 300;
@@ -11,7 +12,8 @@ type Props = {
   searchParams: Promise<{ page?: string | string[] }>;
 };
 async function resolve(props: Props) {
-  const { province: slug } = await props.params;
+  const { province: rawSlug } = await props.params;
+  const slug = decodeLocationSlug(rawSlug);
   const locations = await getLocations();
   if (!locations) throw new Error('Unable to load locations');
   const province = locations.provinces.find(p => p.slug === slug);

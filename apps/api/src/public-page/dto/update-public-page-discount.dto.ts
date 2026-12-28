@@ -46,7 +46,8 @@ export class UpdatePublicPageDiscountDto {
   @IsArray()
   @ArrayMaxSize(50, { message: 'حداکثر ۵۰ پلن قابل انتخاب است' })
   @ArrayUnique({ message: 'پلن تکراری در فهرست هست' })
-  @IsUUID('4', { each: true, message: 'شناسهٔ پلن معتبر نیست' })
+  // مانند DTO ساخت: پلن‌های seed شده با MySQL UUID() نسخهٔ ۱ هستند.
+  @IsUUID('all', { each: true, message: 'شناسهٔ پلن معتبر نیست' })
   applicablePlanIds?: string[] | null;
 
   /** برای پاک‌کردن سقفِ کل، مقدار `null` ارسال می‌شود. */

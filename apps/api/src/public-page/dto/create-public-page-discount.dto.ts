@@ -43,7 +43,14 @@ export class CreatePublicPageDiscountDto {
   @IsArray()
   @ArrayMaxSize(50, { message: 'حداکثر ۵۰ پلن قابل انتخاب است' })
   @ArrayUnique({ message: 'پلن تکراری در فهرست هست' })
-  @IsUUID('4', { each: true, message: 'شناسهٔ پلن معتبر نیست' })
+  /*
+   * ⚠️ `'all'` نه `'4'`: شناسهٔ پلن‌هایی که با فایل‌های `sql/` ساخته
+   * می‌شوند از MySQL `UUID()` می‌آید که نسخهٔ ۱ تولید می‌کند. محدودکردن به
+   * v4 باعث می‌شد انتخاب پلن‌های «پروفایل اختصاصی» در پنل ادمین با
+   * «شناسهٔ پلن معتبر نیست» رد شود. اعتبارِ خودِ شناسه (وجود، فعال بودن،
+   * تطابق نوع) در سرویس و `assertDiscountPlansValid` انجام می‌شود.
+   */
+  @IsUUID('all', { each: true, message: 'شناسهٔ پلن معتبر نیست' })
   applicablePlanIds?: string[] | null;
 
   /** سقف کل استفاده‌های موفق (NULL/حذف‌شده = نامحدود). */

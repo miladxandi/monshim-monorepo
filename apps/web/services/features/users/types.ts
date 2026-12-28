@@ -18,6 +18,14 @@ export interface UserResponse {
   } | null;
 }
 
+export type AdminUserEditDto = {
+  fullName?: string;
+  phone?: string;
+  birthDate?: string | null;
+  roles?: string[];
+  isActive?: boolean;
+};
+
 export interface UsersListResponse {
   data: UserResponse[];
   pagination: {

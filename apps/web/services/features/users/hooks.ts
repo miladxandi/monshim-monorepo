@@ -3,7 +3,8 @@ import { toast } from 'sonner';
 
 import { getApiErrorMessage } from '@/lib/api-error';
 
-import { deleteUser, editUser, usersList } from './api';
+import { deleteUser, editUser, editUserAsAdmin, usersList } from './api';
+import { AdminUserEditDto } from './types';
 
 export const useUsersList = (query: { page: number; search: string }) => {
   return useQuery({
@@ -32,5 +33,22 @@ export const useEditUser = () => {
   return useMutation({
     mutationFn: editUser,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['me'] }),
+  });
+};
+
+export const useEditUserAsAdmin = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, dto }: { id: number; dto: AdminUserEditDto }) =>
+      editUserAsAdmin(id, dto),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      queryClient.invalidateQueries({ queryKey: ['me'] });
+      toast.success('کاربر با موفقیت ویرایش شد.');
+    },
+    onError: (error: unknown) => {
+      toast.error(getApiErrorMessage(error, 'ویرایش کاربر ناموفق بود.'));
+    },
   });
 };

@@ -1,4 +1,6 @@
 import {
+  BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -21,9 +23,19 @@ import {
   QueryDto,
 } from 'src/common/database/query';
 import { Role } from 'src/common/enum/role.enum';
-import { hasRole } from 'src/common/utils/roles.util';
+import { isDuplicateEntryError } from 'src/common/utils/db-error.util';
+import {
+  isValidIranianNationalCode,
+  normalizeNationalCode,
+} from 'src/common/utils/national-code.util';
+import {
+  isValidIranMobile,
+  normalizeIranMobile,
+} from 'src/common/utils/phone.util';
+import { hasRole, normalizeRoles } from 'src/common/utils/roles.util';
 import { EntityManager, Repository } from 'typeorm';
 
+import { AdminUpdateUserDto } from './dto/admin-update-user.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { User } from './entities/user.entity';
@@ -35,6 +47,9 @@ export class UsersService {
     @Optional()
     @InjectRepository(BarberProfile)
     private barberProfileRepository?: Repository<BarberProfile>,
+    @Optional()
+    @InjectRepository(ClubCustomer)
+    private clubCustomerRepository?: Repository<ClubCustomer>,
     @Optional()
     private readonly baleNotificationService?: BaleNotificationService,
   ) {}
@@ -303,6 +318,110 @@ export class UsersService {
     }
 
     return this.update(user.id, updateUserDto, user);
+  }
+
+  /**
+   * ویرایش کامل یک کاربر توسط مدیر: نام، شماره موبایل، ایمیل، کد ملی،
+   * تاریخ تولد، نقش‌ها و وضعیت حساب.
+   *
+   * شماره/کد ملی اینجا دوباره نرمال می‌شوند تا سرویس مستقل از لایهٔ HTTP
+   * هم درست کار کند؛ تغییر شماره، رکوردهای باشگاه مشتریانِ همان کاربر را
+   * هم همگام می‌کند.
+   */
+  async updateByAdmin(
+    id: number,
+    dto: AdminUpdateUserDto,
+    admin: { id: number },
+  ) {
+    const userEntity = await this.usersRepository.findOne({ where: { id } });
+    if (!userEntity) throw new NotFoundException('کاربر یافت نشد');
+
+    if (id === admin.id) {
+      if (dto.roles !== undefined && !hasRole(dto.roles, Role.Admin)) {
+        throw new BadRequestException(
+          'نمی‌توانید نقش مدیر را از حساب خودتان بردارید',
+        );
+      }
+      if (dto.isActive === false) {
+        throw new BadRequestException('نمی‌توانید حساب خود را غیرفعال کنید');
+      }
+    }
+
+    const patch: Partial<User> = {};
+
+    if (dto.fullName !== undefined) {
+      patch.fullName = dto.fullName?.trim() || userEntity.fullName;
+    }
+
+    if (dto.email !== undefined) patch.email = dto.email;
+
+    if (dto.birthDate !== undefined) patch.birthDate = dto.birthDate;
+
+    if (dto.isActive !== undefined) patch.isActive = dto.isActive;
+
+    if (dto.roles !== undefined) patch.roles = normalizeRoles(dto.roles);
+
+    if (dto.nationalCode !== undefined) {
+      if (dto.nationalCode === null) {
+        patch.nationalCode = null;
+      } else {
+        const cleanNc = normalizeNationalCode(dto.nationalCode);
+        if (!isValidIranianNationalCode(cleanNc)) {
+          throw new BadRequestException('کد ملی وارد شده معتبر نیست');
+        }
+        const existingNc = await this.usersRepository.findOne({
+          where: { nationalCode: cleanNc },
+        });
+        if (existingNc && existingNc.id !== id) {
+          throw new ConflictException(
+            'این کد ملی قبلاً برای کاربر دیگری ثبت شده است',
+          );
+        }
+        patch.nationalCode = cleanNc;
+      }
+    }
+
+    let nextPhone: string | null = null;
+    if (dto.phone !== undefined) {
+      const normalized = String(normalizeIranMobile(dto.phone));
+      if (!isValidIranMobile(normalized)) {
+        throw new BadRequestException('شماره موبایل معتبر نیست');
+      }
+      if (normalized !== userEntity.phone) {
+        const owner = await this.usersRepository.findOne({
+          where: { phone: normalized },
+        });
+        if (owner && owner.id !== id) {
+          throw new ConflictException(
+            'این شماره قبلاً برای کاربر دیگری در سامانه ثبت شده است',
+          );
+        }
+        nextPhone = normalized;
+        patch.phone = normalized;
+      }
+    }
+
+    let saved: User;
+    try {
+      saved = await this.usersRepository.save({ ...userEntity, ...patch });
+    } catch (error) {
+      if (isDuplicateEntryError(error)) {
+        throw new ConflictException(
+          'شماره، ایمیل یا کد ملی وارد شده قبلاً ثبت شده است',
+        );
+      }
+      throw error;
+    }
+
+    const clubPatch: { fullName?: string; phone?: string } = {};
+    if (nextPhone !== null) clubPatch.phone = nextPhone;
+    if (patch.fullName !== undefined) clubPatch.fullName = patch.fullName;
+
+    if (Object.keys(clubPatch).length > 0) {
+      await this.clubCustomerRepository?.update({ customerId: id }, clubPatch);
+    }
+
+    return saved;
   }
 
   async remove(id: number) {

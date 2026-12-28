@@ -17,6 +17,7 @@ import { Role } from 'src/common/enum/role.enum';
 import { AuthGuard } from 'src/common/guards/auth.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 
+import { AdminUpdateUserDto } from './dto/admin-update-user.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
@@ -60,6 +61,17 @@ export class UsersController {
     @Req() req,
   ) {
     return this.usersService.update(id, dto, req.user);
+  }
+
+  /** ویرایش کامل کاربر توسط مدیر (فقط ادمین). */
+  @Roles(Role.Admin)
+  @Patch(':id/admin')
+  updateByAdmin(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AdminUpdateUserDto,
+    @Req() req,
+  ) {
+    return this.usersService.updateByAdmin(id, dto, req.user);
   }
 
   @Roles(Role.Admin)
