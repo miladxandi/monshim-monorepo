@@ -115,7 +115,15 @@ describe('authentication session over HTTP', () => {
     app.setGlobalPrefix('api');
     app.use(cookieParser());
     app.useGlobalInterceptors(new ResponseInterceptor());
-    await app.init();
+    // app.listen() (not just init()) so the HTTP listener belongs to the Nest
+    // app for the whole suite. With a non-listening server, supertest calls
+    // server.listen(0) itself and closes it when each request finishes; on
+    // Node >= 25 that close destroys the still-in-flight sibling sockets of
+    // the concurrent-refresh test (read ECONNRESET — deterministic on Node 26,
+    // hidden on Node 20 by its lazier close behaviour). Owning the listener
+    // keeps the test's real concurrency intact and matches production, where
+    // main.ts calls app.listen().
+    await app.listen(0);
   });
 
   beforeEach(() => {

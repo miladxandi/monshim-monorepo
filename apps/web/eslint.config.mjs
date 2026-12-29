@@ -35,6 +35,12 @@ const eslintConfig = defineConfig([
     'out/**',
     'build/**',
     'next-env.d.ts',
+    // Build-backup directories kept beside .next/ (for example
+    // `.next.pre-release-20261114_111344/`) hold thousands of generated
+    // files; without this, `pnpm -F web lint` reports thousands of bogus
+    // errors whenever such a backup exists in the checkout (deploy report
+    // seq=92).
+    '.next.pre-release-*/**',
   ]),
 ]);
 
