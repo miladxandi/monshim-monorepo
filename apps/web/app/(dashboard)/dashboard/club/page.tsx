@@ -1,7 +1,7 @@
 'use client';
 
 import { MessageSquare, Plus, Search, Users, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { ClubCustomersList } from '@/components/dashboard/club/club-customers-list';
 import { CustomerDrawer } from '@/components/dashboard/club/customer-drawer';
@@ -52,6 +52,121 @@ export default function ClubPage() {
 
   const debouncedSearch = useDebounce(search, 500);
 
+  /**
+   * باکس کشویی دکمه‌ها: موقعیت نوار مستقیم روی style عنصر
+   * نوشته می‌شود، نه با state. (state باعث می‌شد هر فریمِ اسکرول یک
+   * re-render کامل صفحه بگیرد و کشیدن با انگشت روی موبایل لگ‌دار شود.)
+   */
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const actionsTrackRef = useRef<HTMLDivElement>(null);
+  const actionsThumbRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = actionsRef.current;
+    const track = actionsTrackRef.current;
+    const thumb = actionsThumbRef.current;
+    if (!el || !track || !thumb) return;
+
+    const paint = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      const pos = Math.min(Math.max(Math.abs(el.scrollLeft), 0), max);
+      const overflow = max > 4;
+      track.style.visibility = overflow ? 'visible' : 'hidden';
+      track.setAttribute(
+        'aria-valuenow',
+        String(max > 0 ? Math.round((pos / max) * 100) : 0),
+      );
+      const ratio = el.scrollWidth > 0 ? el.clientWidth / el.scrollWidth : 1;
+      const width = Math.max(ratio, 0.2);
+      thumb.style.width = `${width * 100}%`;
+      thumb.style.marginInlineStart = `${
+        (1 - width) * (max > 0 ? pos / max : 0) * 100
+      }%`;
+    };
+    paint();
+    el.addEventListener('scroll', paint, { passive: true });
+    const observer = new ResizeObserver(paint);
+    observer.observe(el);
+
+    const drag = (downEvent: PointerEvent) => {
+      if (el.scrollWidth - el.clientWidth <= 4) return;
+      downEvent.preventDefault();
+      const max = el.scrollWidth - el.clientWidth;
+      const moveTo = (clientX: number) => {
+        const rect = track.getBoundingClientRect();
+        const ratio = rect.width > 0 ? (rect.right - clientX) / rect.width : 0;
+        el.style.scrollBehavior = 'auto';
+        el.scrollLeft = -Math.min(Math.max(ratio, 0), 1) * max;
+        paint();
+      };
+      moveTo(downEvent.clientX);
+      const onMove = (e: PointerEvent) => moveTo(e.clientX);
+      const onUp = () => {
+        track.removeEventListener('pointermove', onMove);
+        track.removeEventListener('pointerup', onUp);
+        track.removeEventListener('pointercancel', onUp);
+        el.style.scrollBehavior = '';
+      };
+      track.addEventListener('pointermove', onMove);
+      track.addEventListener('pointerup', onUp);
+      track.addEventListener('pointercancel', onUp);
+    };
+    track.addEventListener('pointerdown', drag);
+
+    /**
+     * درگ با ماوس/قلم روی خود باکس. لمس انگشت عمداً اینجا گرفته نمی‌شود؛
+     * با touch-pan-x به‌صورت بومی و روان اسکرول می‌شود و مداخلهٔ JS
+     * همان لگ قبلی را برمی‌گرداند.
+     */
+    const boxDragStart = (downEvent: PointerEvent) => {
+      if (downEvent.pointerType === 'touch') return;
+      if (el.scrollWidth - el.clientWidth <= 4) return;
+      if ((downEvent.target as HTMLElement).closest('button')) return;
+      const startX = downEvent.clientX;
+      const startScroll = el.scrollLeft;
+      let moved = false;
+      const onMove = (e: PointerEvent) => {
+        const dx = e.clientX - startX;
+        if (!moved && Math.abs(dx) > 4) {
+          moved = true;
+          el.style.cursor = 'grabbing';
+        }
+        if (!moved) return;
+        e.preventDefault();
+        // در RTL scrollLeft منفی است؛ کشیدن به چپ = رفتن به انتهای لیست
+        el.scrollLeft = startScroll + dx;
+        paint();
+      };
+      const onUp = () => {
+        el.removeEventListener('pointermove', onMove);
+        el.removeEventListener('pointerup', onUp);
+        el.removeEventListener('pointercancel', onUp);
+        el.style.cursor = '';
+        if (moved) {
+          // جلوگیری از کلیک اشتباه بعد از درگ
+          const swallow = (clickEvent: MouseEvent) => {
+            clickEvent.stopPropagation();
+            clickEvent.preventDefault();
+          };
+          const opts = { capture: true };
+          el.addEventListener('click', swallow, opts);
+          setTimeout(() => el.removeEventListener('click', swallow, opts), 200);
+        }
+      };
+      el.addEventListener('pointermove', onMove, { passive: false });
+      el.addEventListener('pointerup', onUp);
+      el.addEventListener('pointercancel', onUp);
+    };
+    el.addEventListener('pointerdown', boxDragStart);
+
+    return () => {
+      el.removeEventListener('scroll', paint);
+      el.removeEventListener('pointerdown', boxDragStart);
+      track.removeEventListener('pointerdown', drag);
+      observer.disconnect();
+    };
+  }, []);
+
   const { data: groups } = useClubGroups();
   const removeCustomer = useRemoveClubCustomer();
 
@@ -101,23 +216,48 @@ export default function ClubPage() {
             </p>
           </div>
 
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              className="gap-2"
-              onClick={() => setSmsDrawerOpen(true)}
-              data-testid="open-sms-campaigns"
+          <div className="w-full">
+            <div
+              ref={actionsRef}
+              className="cursor-grab overflow-x-auto overflow-y-hidden rounded-xl border border-gray-100 bg-white p-2 overscroll-x-contain [scrollbar-width:none] touch-pan-x select-none [&::-webkit-scrollbar]:hidden"
             >
-              <MessageSquare size={16} />
-              ارسال پیامک گروهی
-            </Button>
-            <Button variant="outline" onClick={() => setGroupsDrawerOpen(true)}>
-              مدیریت گروه‌ها
-            </Button>
-            <Button className="gap-2" onClick={openAddDrawer}>
-              <Plus size={16} />
-              افزودن مشتری
-            </Button>
+              <div className="flex w-max min-w-full gap-2">
+                <Button
+                  variant="outline"
+                  className="shrink-0 gap-2"
+                  onClick={() => setSmsDrawerOpen(true)}
+                  data-testid="open-sms-campaigns"
+                >
+                  <MessageSquare size={16} />
+                  ارسال پیامک گروهی
+                </Button>
+                <Button
+                  variant="outline"
+                  className="shrink-0"
+                  onClick={() => setGroupsDrawerOpen(true)}
+                >
+                  مدیریت گروه‌ها
+                </Button>
+                <Button className="shrink-0 gap-2" onClick={openAddDrawer}>
+                  <Plus size={16} />
+                  افزودن مشتری
+                </Button>
+              </div>
+            </div>
+            <div
+              ref={actionsTrackRef}
+              className="mx-2 mt-1.5 h-1.5 cursor-pointer touch-none rounded-full bg-gray-100 invisible select-none"
+              role="slider"
+              aria-label="جابه‌جایی دکمه‌های عملیات"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={0}
+            >
+              <div
+                ref={actionsThumbRef}
+                className="h-full rounded-full bg-primary/60"
+              />
+            </div>
           </div>
         </div>
       </FadeIn>
