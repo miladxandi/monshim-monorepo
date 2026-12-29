@@ -33,7 +33,7 @@ import {
   normalizeIranMobile,
 } from 'src/common/utils/phone.util';
 import { hasRole, normalizeRoles } from 'src/common/utils/roles.util';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, In, Not, Repository } from 'typeorm';
 
 import { AdminUpdateUserDto } from './dto/admin-update-user.dto';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -326,7 +326,10 @@ export class UsersService {
    *
    * شماره/کد ملی اینجا دوباره نرمال می‌شوند تا سرویس مستقل از لایهٔ HTTP
    * هم درست کار کند؛ تغییر شماره، رکوردهای باشگاه مشتریانِ همان کاربر را
-   * هم همگام می‌کند.
+   * هم همگام می‌کند. هر دو نوشت (کاربر + باشگاه) در یک تراکنش انجام
+   * می‌شود تا خطای نوشتِ باشگاه، شمارهٔ کاربر را کامیت‌شده باقی نگذارد؛
+   * نوسان با رکورد واقعیِ `club_customers` سنجیده می‌شود تا تلاش مجدد،
+   * ناسازگاریِ موجود را ترمیم کند.
    */
   async updateByAdmin(
     id: number,
@@ -401,9 +404,47 @@ export class UsersService {
       }
     }
 
+    // مقدارهای هدف همگام‌سازی باشگاه از وضعیت نهایی همان درخواست ساخته
+    // می‌شوند؛ مقایسهٔ نوسان (drift) بعداً با رکوردهای واقعیِ `club_customers`
+    // انجام می‌شود، نه با `userEntity.phone` که پیش‌خوانی شده است.
+    const clubPatch: { fullName?: string; phone?: string } = {};
+    if (dto.phone !== undefined) {
+      clubPatch.phone = nextPhone ?? userEntity.phone;
+    }
+    if (patch.fullName !== undefined) clubPatch.fullName = patch.fullName;
+
     let saved: User;
     try {
-      saved = await this.usersRepository.save({ ...userEntity, ...patch });
+      saved = await this.usersRepository.manager.transaction(async manager => {
+        const result = await manager.getRepository(User).save({
+          ...userEntity,
+          ...patch,
+        });
+
+        if (this.clubCustomerRepository && Object.keys(clubPatch).length > 0) {
+          const clubRepo = manager.getRepository(ClubCustomer);
+          // فقط رکوردهایی که واقعاً با مقدار نهایی نوسان دارند به‌روزرسانی
+          // می‌شوند؛ به همین دلیل تکرار یک ویرایشِ نیمه‌کارهٔ قدیمی،
+          // ناسازگاری موجود را ترمیم می‌کند (به‌جای «بدون تغییر» رد شدن).
+          const driftWhere = [
+            ...(clubPatch.phone !== undefined
+              ? [{ customerId: id, phone: Not(clubPatch.phone) }]
+              : []),
+            ...(clubPatch.fullName !== undefined
+              ? [{ customerId: id, fullName: Not(clubPatch.fullName) }]
+              : []),
+          ];
+          const drifted = await clubRepo.find({ where: driftWhere });
+          if (drifted.length > 0) {
+            await clubRepo.update(
+              { id: In(drifted.map(customer => customer.id)) },
+              clubPatch,
+            );
+          }
+        }
+
+        return result;
+      });
     } catch (error) {
       if (isDuplicateEntryError(error)) {
         throw new ConflictException(
@@ -411,14 +452,6 @@ export class UsersService {
         );
       }
       throw error;
-    }
-
-    const clubPatch: { fullName?: string; phone?: string } = {};
-    if (nextPhone !== null) clubPatch.phone = nextPhone;
-    if (patch.fullName !== undefined) clubPatch.fullName = patch.fullName;
-
-    if (Object.keys(clubPatch).length > 0) {
-      await this.clubCustomerRepository?.update({ customerId: id }, clubPatch);
     }
 
     return saved;
