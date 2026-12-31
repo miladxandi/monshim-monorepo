@@ -235,3 +235,39 @@ env: {
 > **پیشنهاد (اعمال نشده — نیازمند تأیید شما):** یک گارد کوچک در `typeorm.config.ts`
 > که اگر `NODE_ENV` تعریف نشده بود، بوت را با پیغام واضح متوقف کند. این
 > «تغییر رفتار» است، پس بدون تأیید شما انجام نشده.
+
+---
+
+## Migration discipline (rule adopted 2026-12-31)
+
+Added by Gilan Xandi on the owner's instruction (Group message seq=145, item 3). Written in
+English so it survives as a standing rule alongside the Persian runbook above.
+
+**A change to an entity column's type, precision or scale is a schema migration, not a code
+change.** Production runs with `synchronize` off, so the entity file describes a schema that the
+database does not automatically get.
+
+A commit that changes a column definition is therefore not deployable until it also ships:
+
+1. a **versioned migration file** under `apps/api/sql/` (applied through `pnpm --filter @monshim/api
+db:migrate`, which runs `scripts/apply-migrations.js`);
+2. a **rollback statement** for that migration;
+3. a matching **type / precision / scale assertion** in `apps/api/sql/PRE-DEPLOY-CHECK.sql`, so the
+   gate fails when the live schema and the code disagree;
+4. explicit **owner approval** for the production write, with a fresh backup taken immediately
+   before it.
+
+Never accept a commit message that says production "needs a manual ALTER". That sentence is
+evidence the repository cannot reproduce the intended production schema; it is an automatic stop,
+not a deploy note.
+
+Why this rule exists: commit `9efab7d` widened `service.price` and `service.depositPrice` to
+`DECIMAL(11,2)` while raising the application ceiling to `100,000,000` — a value `DECIMAL(10,2)`
+cannot hold — and shipped no migration file at all. `bookings.price` is `DECIMAL(10,2)` too and the
+service price is copied verbatim onto the booking row, so even with the `service` tables widened,
+a legal top-of-range price would have failed later, at booking time, with MySQL error 1264. The
+432-line gate printed all-green, because every check in it tested column _existence_ only.
+
+The resolution adopted instead: keep `DECIMAL(10,2)` everywhere, set the ceiling to **99,999,999**
+in `packages/contracts/pricing/band.json`, and let the gate assert the widths (see branch
+`chore/shared-price-band-20261231`). No production `ALTER` was executed.
