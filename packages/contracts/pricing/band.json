@@ -1,0 +1,28 @@
+{
+  "schema": "monshim-pricing-band/v1",
+  "currency": "IRT",
+  "servicePrice": {
+    "min": 100000,
+    "max": 99999999
+  },
+  "depositPrice": {
+    "min": 100000,
+    "max": 99999999
+  },
+  "serviceDurationMinutes": {
+    "min": 1,
+    "max": 1440
+  },
+  "storage": {
+    "moneyColumnType": "decimal",
+    "precision": 10,
+    "scale": 2,
+    "maxRepresentable": 99999999.99,
+    "columns": ["service.price", "service.depositPrice", "bookings.price"]
+  },
+  "notes": {
+    "whyMaxIs99999999": "The ceiling must be storable in the existing DECIMAL(10,2) money columns (max 99,999,999.99). A round 100,000,000 ceiling is NOT representable, so it would either require a production ALTER on three columns or reproduce a validation-wider-than-storage 500 at the top of the range.",
+    "bookingCopiesServicePrice": "booking.service.ts copies the service price verbatim onto the booking row, so bookings.price shares the same constraint. Widening only the service tables moves the failure from service creation to booking time.",
+    "singleSourceOfTruth": "Every price/duration bound used by the API DTOs, the dashboard drawer, the barber signup steps and the public provider page must be imported from this file. Do not re-declare these numbers in application code."
+  }
+}

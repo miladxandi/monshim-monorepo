@@ -8,17 +8,16 @@ import FormattedNumberInput from '@/components/form/formatted-number-input';
 import StepFooter from '@/components/pages/auth/barbaer/step-footer';
 import { Button } from '@/components/ui/button';
 import { stripNumericSeparators } from '@/lib/digits';
-import { cn } from '@/lib/utils';
+import {
+  MAX_SERVICE_PRICE,
+  MIN_DEPOSIT_PRICE,
+  MIN_SERVICE_PRICE,
+} from '@/lib/pricing-band';
+import { cn, toPersianDigits } from '@/lib/utils';
 import type { ServiceInput } from '@/store/useBarberSignupStore';
 import { useBarberSignupStore } from '@/store/useBarberSignupStore';
 
-const MIN_DEPOSIT = 100_000;
-
-// حداقل مبلغ هر خدمت: ۱۰۰ هزار تومان
-const MIN_SERVICE_PRICE = 100_000;
-
-// سقف مبلغ هر خدمت: ۱۰۰ میلیون تومان — همان قیدی که API هم اعمال می‌کند.
-const MAX_SERVICE_PRICE = 100_000_000;
+const MIN_DEPOSIT = MIN_DEPOSIT_PRICE;
 
 const DEPOSIT_MAX_RATIO = 0.3;
 
@@ -139,10 +138,12 @@ export default function BarbaerStep4({ onSubmit }: Step4Props) {
       if (hasInvalidDeposit) {
         toast.error('مبلغ بیعانه باید بین ۱۰۰ هزار تومان تا ۳۰٪ مبلغ کل باشد.');
       } else if (hasTooHighPrice) {
-        toast.error('قیمت هر خدمت حداکثر ۱۰۰ میلیون تومان است.');
+        toast.error(
+          `قیمت هر خدمت حداکثر ${toPersianDigits(MAX_SERVICE_PRICE)} تومان است.`,
+        );
       } else {
         toast.error(
-          'لطفاً نام، مبلغ کل (بین ۱۰۰ هزار تومان تا ۱۰۰ میلیون تومان) و مدت زمان همه خدمات را به درستی وارد کنید.',
+          `لطفاً نام، مبلغ کل (بین ${toPersianDigits(MIN_SERVICE_PRICE)} تومان تا ${toPersianDigits(MAX_SERVICE_PRICE)} تومان) و مدت زمان همه خدمات را به درستی وارد کنید.`,
         );
       }
 

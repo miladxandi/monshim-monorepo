@@ -19,7 +19,12 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@/components/ui/drawer';
-import { unformatNumberInput } from '@/lib/utils';
+import {
+  MAX_SERVICE_DURATION_MINUTES,
+  MAX_SERVICE_PRICE,
+  MIN_SERVICE_PRICE,
+} from '@/lib/pricing-band';
+import { toPersianDigits, unformatNumberInput } from '@/lib/utils';
 import { slotIntervalLabel } from '@/services/features/barber/hooks';
 import {
   useCreateService,
@@ -46,11 +51,9 @@ type FormData = z.infer<typeof schema>;
 const CUSTOM_DURATIONS_KEY = 'monshim:custom-service-durations';
 const CUSTOM_DURATION_VALUE = '__custom-duration';
 const PRESET_DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180];
-// سقف مدت زمان: ۲۴ ساعت — همان قیدی که API هم اعمال می‌کند.
-const MAX_DURATION_MINUTES = 24 * 60;
-// بازه مجاز قیمت‌ها — همان قیود ۱۰۰ هزار تا ۱۰۰ میلیون تومان در API.
-const MIN_SERVICE_PRICE = 100_000;
-const MAX_SERVICE_PRICE = 100_000_000;
+// Duration cap and price band come from the shared contract
+// (`packages/contracts/pricing/band.json`) — the same rule the API enforces.
+const MAX_DURATION_MINUTES = MAX_SERVICE_DURATION_MINUTES;
 
 function durationOption(value: number) {
   return { value: String(value), text: slotIntervalLabel(value) };
@@ -197,7 +200,7 @@ export function ServiceDrawer({
     if (price < MIN_SERVICE_PRICE) {
       methods.setError('price', {
         type: 'manual',
-        message: 'قیمت باید حداقل ۱۰۰ هزار تومان باشد.',
+        message: `قیمت باید حداقل ${toPersianDigits(MIN_SERVICE_PRICE)} تومان باشد.`,
       });
 
       return;
@@ -206,7 +209,7 @@ export function ServiceDrawer({
     if (price > MAX_SERVICE_PRICE) {
       methods.setError('price', {
         type: 'manual',
-        message: 'قیمت نمی‌تواند بیشتر از ۱۰۰ میلیون تومان باشد.',
+        message: `قیمت نمی‌تواند بیشتر از ${toPersianDigits(MAX_SERVICE_PRICE)} تومان باشد.`,
       });
 
       return;
@@ -292,7 +295,7 @@ export function ServiceDrawer({
           />
           <RHFNumberInput
             name="price"
-            label="مبلغ کل (تومان) — بین ۱۰۰ هزار تومان تا ۱۰۰ میلیون تومان"
+            label={`مبلغ کل (تومان) — بین ${toPersianDigits(MIN_SERVICE_PRICE)} تومان تا ${toPersianDigits(MAX_SERVICE_PRICE)} تومان`}
             outputType="string"
             placeholder="مثلاً ۱۵۰۰۰۰"
             allowDecimal={false}

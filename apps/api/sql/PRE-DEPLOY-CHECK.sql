@@ -430,3 +430,57 @@ SELECT 'user_subscriptions.status ← reserved (خرید اشتراک)',
 FROM INFORMATION_SCHEMA.COLUMNS
 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_subscriptions'
   AND COLUMN_NAME = 'status';
+
+-- ============================================================================
+-- Money column TYPE / PRECISION gate (added 2026-12-31)
+-- ============================================================================
+-- Why: every check above only proves a column EXISTS. Two commits on `main`
+-- widened an entity column (service.price DECIMAL(10,2) -> (11,2)) while the
+-- application ceiling moved to 100,000,000, which DECIMAL(10,2) cannot hold
+-- (max 99,999,999.99). The gate printed all-green against that shape, and the
+-- failure would surface later as MySQL error 1264 on a money write — including
+-- on bookings, because booking.service.ts copies the service price onto the
+-- booking row (`bookings.price` is DECIMAL(10,2) as well).
+--
+-- Rule enforced: the price band in packages/contracts/pricing/band.json needs at
+-- least 8 integer digits, i.e. NUMERIC_PRECISION - NUMERIC_SCALE >= 8, on every
+-- column of the service -> booking price path.
+--
+-- Expected status: OK. WRONG_TYPE / TOO_NARROW / MISSING means the live schema no
+-- longer matches the contract: stop the deploy and reconcile either the migration
+-- or the band. Do not "fix" it by widening one table only.
+-- ============================================================================
+SELECT 'bookings.price = decimal, >=8 integer digits' AS requirement,
+       CASE
+         WHEN COUNT(*) = 0 THEN 'MISSING'
+         WHEN MAX(DATA_TYPE) <> 'decimal' THEN 'WRONG_TYPE'
+         WHEN MAX(NUMERIC_PRECISION - NUMERIC_SCALE) < 8 THEN 'TOO_NARROW'
+         ELSE 'OK'
+       END AS status
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings'
+  AND COLUMN_NAME = 'price'
+
+UNION ALL
+SELECT 'service.price = decimal, >=8 integer digits',
+       CASE
+         WHEN COUNT(*) = 0 THEN 'MISSING'
+         WHEN MAX(DATA_TYPE) <> 'decimal' THEN 'WRONG_TYPE'
+         WHEN MAX(NUMERIC_PRECISION - NUMERIC_SCALE) < 8 THEN 'TOO_NARROW'
+         ELSE 'OK'
+       END
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'service'
+  AND COLUMN_NAME = 'price'
+
+UNION ALL
+SELECT 'service.depositPrice = decimal, >=8 integer digits',
+       CASE
+         WHEN COUNT(*) = 0 THEN 'MISSING'
+         WHEN MAX(DATA_TYPE) <> 'decimal' THEN 'WRONG_TYPE'
+         WHEN MAX(NUMERIC_PRECISION - NUMERIC_SCALE) < 8 THEN 'TOO_NARROW'
+         ELSE 'OK'
+       END
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'service'
+  AND COLUMN_NAME = 'depositPrice';

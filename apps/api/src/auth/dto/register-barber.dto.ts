@@ -15,15 +15,18 @@ import {
   ACTIVITY_TYPE_ERROR_MESSAGE,
   ACTIVITY_TYPE_VALUES,
 } from 'src/barber/activity-types';
-import { NormalizeDigits, NormalizeNumber } from 'src/common/utils/digits.util';
 import {
   MAX_SERVICE_DURATION_MINUTES,
   MAX_SERVICE_PRICE,
-} from 'src/services/dto/create-service.dto';
+  MIN_DEPOSIT_PRICE,
+  MIN_SERVICE_PRICE,
+} from 'src/common/pricing-band';
+import {
+  NormalizeDigits,
+  NormalizeNumber,
+  toPersianDigits,
+} from 'src/common/utils/digits.util';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
-
-export const MIN_DEPOSIT_PRICE = 100_000;
-export const MIN_SERVICE_PRICE = 100_000;
 
 class ServiceInputDto {
   @IsString()
@@ -34,19 +37,21 @@ class ServiceInputDto {
   @IsNumber()
   @IsNotEmpty()
   @Min(MIN_SERVICE_PRICE, {
-    message: 'حداقل مبلغ هر خدمت ۱۰۰ هزار تومان است',
+    message: `حداقل مبلغ هر خدمت ${toPersianDigits(MIN_SERVICE_PRICE)} تومان است`,
   })
   @Max(MAX_SERVICE_PRICE, {
-    message: 'حداکثر مبلغ هر خدمت ۱۰۰ میلیون تومان است',
+    message: `حداکثر مبلغ هر خدمت ${toPersianDigits(MAX_SERVICE_PRICE)} تومان است`,
   })
   price: number;
 
   @IsOptional()
   @NormalizeNumber()
   @IsNumber()
-  @Min(MIN_DEPOSIT_PRICE, { message: 'حداقل مبلغ بیعانه ۱۰۰ هزار تومان است' })
+  @Min(MIN_DEPOSIT_PRICE, {
+    message: `حداقل مبلغ بیعانه ${toPersianDigits(MIN_DEPOSIT_PRICE)} تومان است`,
+  })
   @Max(MAX_SERVICE_PRICE, {
-    message: 'حداکثر مبلغ بیعانه ۱۰۰ میلیون تومان است',
+    message: `حداکثر مبلغ بیعانه ${toPersianDigits(MAX_SERVICE_PRICE)} تومان است`,
   })
   depositPrice?: number;
 

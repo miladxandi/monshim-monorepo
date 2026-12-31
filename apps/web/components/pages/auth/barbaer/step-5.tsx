@@ -37,6 +37,11 @@ import {
 import { toFa } from '@/lib/jalali';
 import { isValidIranianNationalCode } from '@/lib/national-code';
 import { isValidPhone, normalizePhone, onlyDigits } from '@/lib/phone';
+import {
+  MAX_SERVICE_PRICE,
+  MIN_DEPOSIT_PRICE,
+  MIN_SERVICE_PRICE,
+} from '@/lib/pricing-band';
 import { onSignupPersistFailure } from '@/lib/signup-draft-storage';
 import { formatPrice } from '@/lib/utils';
 import { useRegisterBarber, useSendOtp } from '@/services/features/auth/hooks';
@@ -44,11 +49,8 @@ import { usePublicSettings } from '@/services/features/settings/hooks';
 import { useAuthStore } from '@/store/auth.store';
 import { useBarberSignupStore } from '@/store/useBarberSignupStore';
 
-const MIN_DEPOSIT = 100_000;
+const MIN_DEPOSIT = MIN_DEPOSIT_PRICE;
 const DEPOSIT_MAX_RATIO = 0.3;
-// بازه مجاز قیمت خدمت — همان قیدی که API هم اعمال می‌کند.
-const MIN_SERVICE_PRICE = 100_000;
-const MAX_SERVICE_PRICE = 100_000_000;
 
 /**
  * تبدیل `data:` URL به فایل قابل ارسال در FormData.

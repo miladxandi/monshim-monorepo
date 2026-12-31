@@ -8,18 +8,25 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { NormalizeNumber } from 'src/common/utils/digits.util';
+import {
+  MAX_SERVICE_DURATION_MINUTES,
+  MAX_SERVICE_PRICE,
+  MIN_DEPOSIT_PRICE,
+  MIN_SERVICE_PRICE,
+} from 'src/common/pricing-band';
+import { NormalizeNumber, toPersianDigits } from 'src/common/utils/digits.util';
 
-// حداقل بیعانه: ۱۰۰ هزار تومان
-export const MIN_DEPOSIT_PRICE = 100_000;
-// حداقل مبلغ هر خدمت: ۱۰۰ هزار تومان
-export const MIN_SERVICE_PRICE = 100_000;
-// سقف قیمت (خدمت و بیعانه): ۱۰۰ میلیون تومان
-export const MAX_SERVICE_PRICE = 100_000_000;
+// Re-exported for existing importers (`services.service.ts`,
+// `register-barber.dto.ts`). The values now come from
+// `packages/contracts/pricing/band.json` — do not redeclare them here.
+export {
+  MAX_SERVICE_DURATION_MINUTES,
+  MAX_SERVICE_PRICE,
+  MIN_DEPOSIT_PRICE,
+  MIN_SERVICE_PRICE,
+};
 // حداکثر بیعانه: ۳۰٪ مبلغ کل
 export const DEPOSIT_MAX_RATIO = 0.3;
-// حداکثر مدت زمان هر خدمت: ۲۴ ساعت
-export const MAX_SERVICE_DURATION_MINUTES = 24 * 60;
 
 export class CreateServiceDto {
   @IsString()
@@ -29,10 +36,10 @@ export class CreateServiceDto {
   @NormalizeNumber()
   @IsNumber()
   @Min(MIN_SERVICE_PRICE, {
-    message: 'حداقل مبلغ هر خدمت ۱۰۰ هزار تومان است',
+    message: `حداقل مبلغ هر خدمت ${toPersianDigits(MIN_SERVICE_PRICE)} تومان است`,
   })
   @Max(MAX_SERVICE_PRICE, {
-    message: 'حداکثر مبلغ هر خدمت ۱۰۰ میلیون تومان است',
+    message: `حداکثر مبلغ هر خدمت ${toPersianDigits(MAX_SERVICE_PRICE)} تومان است`,
   })
   price: number;
 
@@ -40,10 +47,10 @@ export class CreateServiceDto {
   @NormalizeNumber()
   @IsNumber()
   @Min(MIN_DEPOSIT_PRICE, {
-    message: 'حداقل مبلغ بیعانه ۱۰۰ هزار تومان است',
+    message: `حداقل مبلغ بیعانه ${toPersianDigits(MIN_DEPOSIT_PRICE)} تومان است`,
   })
   @Max(MAX_SERVICE_PRICE, {
-    message: 'حداکثر مبلغ بیعانه ۱۰۰ میلیون تومان است',
+    message: `حداکثر مبلغ بیعانه ${toPersianDigits(MAX_SERVICE_PRICE)} تومان است`,
   })
   depositPrice?: number;
 

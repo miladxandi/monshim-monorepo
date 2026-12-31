@@ -3,9 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "description": "قراردادهای مشترک بک‌اند و فرانت: بردارهای مرجع منطق پول و متن",
-  "files": ["vectors"],
+  "files": [
+    "vectors",
+    "pricing"
+  ],
   "exports": {
     "./vectors/pricing": "./vectors/pricing-vectors.json",
-    "./vectors/text": "./vectors/text-vectors.json"
+    "./vectors/text": "./vectors/text-vectors.json",
+    "./pricing": "./pricing/band.json"
   }
 }

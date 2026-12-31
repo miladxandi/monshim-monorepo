@@ -40,6 +40,7 @@ import {
   buildWhatsAppUrl,
 } from '@/lib/contact-links';
 import { publicImageUrl } from '@/lib/images';
+import { MIN_SERVICE_PRICE } from '@/lib/pricing-band';
 import { shouldIndexProfile } from '@/lib/profile-quality';
 import { absolutePublicImageUrl, fetchPublicApi } from '@/lib/public-api';
 import {
@@ -77,7 +78,7 @@ const REVIEWS_LIMIT = 50;
 // کف قیمت هر خدمت: ۱۰۰ هزار تومان — همان قیدی که در مسیرهای ثبت/ویرایش
 // (API + داشبورد + ثبت‌نام) اعمال می‌شود. خدمات قدیمیِ زیر این مبلغ در
 // صفحهٔ عمومی نمایش داده نمی‌شوند تا تعرفهٔ نامعتبر به کاربر نشان داده نشود.
-const MIN_SERVICE_PRICE = 100_000;
+// Value comes from `@/lib/pricing-band` (shared contract), not a local copy.
 
 const HERO_BOTTOM_BLUR_MASK =
   'linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 50%, rgba(0,0,0,0.38) 78%, rgba(0,0,0,0) 100%)';
