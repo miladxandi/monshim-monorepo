@@ -12,7 +12,8 @@
  */
 export const SLOT_INTERVAL_PRESETS = [30, 45, 60] as const;
 export const MIN_SLOT_INTERVAL_MINUTES = 1;
-export const MAX_SLOT_INTERVAL_MINUTES = Number.MAX_SAFE_INTEGER;
+// سقف بازه: ۲۴ ساعت — بیشتر از یک روز معنای رزرو ندارد.
+export const MAX_SLOT_INTERVAL_MINUTES = 24 * 60;
 export type SlotIntervalMinutes = number;
 export const DEFAULT_SLOT_INTERVAL_MINUTES: SlotIntervalMinutes = 30;
 

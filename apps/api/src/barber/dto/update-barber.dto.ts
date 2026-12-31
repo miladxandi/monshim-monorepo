@@ -14,7 +14,10 @@ import {
   ValidatorConstraint,
   ValidatorConstraintInterface,
 } from 'class-validator';
-import { MIN_SLOT_INTERVAL_MINUTES } from 'src/booking/slot-intervals';
+import {
+  MAX_SLOT_INTERVAL_MINUTES,
+  MIN_SLOT_INTERVAL_MINUTES,
+} from 'src/booking/slot-intervals';
 import {
   extractSocialHandle,
   INSTAGRAM_HANDLE_MESSAGE,
@@ -113,14 +116,17 @@ export class UpdateBarberDto {
   workEndTime?: string | null;
 
   /**
-   * فاصله زمانی نوبت‌ها (دقیقه). محدودیت بازه‌ای ندارد؛ فقط عدد صحیح مثبت
-   * است چون برای تولید اسلات‌ها استفاده می‌شود.
+   * فاصله زمانی نوبت‌ها (دقیقه) — عدد صحیح بین ۱ دقیقه تا ۲۴ ساعت؛
+   * سقف از `slot-intervals.ts` می‌آید تا همهٔ نقاط بررسی یک قاعده دارند.
    */
   @IsOptional()
   @NormalizeNumber()
   @IsInt({ message: 'بازه زمانی رزرو باید عدد صحیح باشد' })
   @Min(MIN_SLOT_INTERVAL_MINUTES, {
     message: 'بازه زمانی رزرو باید حداقل ۱ دقیقه باشد',
+  })
+  @Max(MAX_SLOT_INTERVAL_MINUTES, {
+    message: 'بازه زمانی رزرو نمی‌تواند بیشتر از ۲۴ ساعت باشد',
   })
   slotIntervalMinutes?: number;
 

@@ -7,6 +7,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -15,6 +16,10 @@ import {
   ACTIVITY_TYPE_VALUES,
 } from 'src/barber/activity-types';
 import { NormalizeDigits, NormalizeNumber } from 'src/common/utils/digits.util';
+import {
+  MAX_SERVICE_DURATION_MINUTES,
+  MAX_SERVICE_PRICE,
+} from 'src/services/dto/create-service.dto';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 
 export const MIN_DEPOSIT_PRICE = 100_000;
@@ -31,17 +36,27 @@ class ServiceInputDto {
   @Min(MIN_SERVICE_PRICE, {
     message: 'حداقل مبلغ هر خدمت ۱۰۰ هزار تومان است',
   })
+  @Max(MAX_SERVICE_PRICE, {
+    message: 'حداکثر مبلغ هر خدمت ۱۰۰ میلیون تومان است',
+  })
   price: number;
 
   @IsOptional()
   @NormalizeNumber()
   @IsNumber()
   @Min(MIN_DEPOSIT_PRICE, { message: 'حداقل مبلغ بیعانه ۱۰۰ هزار تومان است' })
+  @Max(MAX_SERVICE_PRICE, {
+    message: 'حداکثر مبلغ بیعانه ۱۰۰ میلیون تومان است',
+  })
   depositPrice?: number;
 
   @NormalizeNumber()
   @IsNumber()
   @IsNotEmpty()
+  @Min(1, { message: 'مدت زمان خدمت باید حداقل ۱ دقیقه باشد' })
+  @Max(MAX_SERVICE_DURATION_MINUTES, {
+    message: 'مدت زمان خدمت نمی‌تواند بیشتر از ۲۴ ساعت باشد',
+  })
   durationMinutes: number;
 }
 

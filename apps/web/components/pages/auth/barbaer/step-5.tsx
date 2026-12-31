@@ -46,6 +46,9 @@ import { useBarberSignupStore } from '@/store/useBarberSignupStore';
 
 const MIN_DEPOSIT = 100_000;
 const DEPOSIT_MAX_RATIO = 0.3;
+// بازه مجاز قیمت خدمت — همان قیدی که API هم اعمال می‌کند.
+const MIN_SERVICE_PRICE = 100_000;
+const MAX_SERVICE_PRICE = 100_000_000;
 
 /**
  * تبدیل `data:` URL به فایل قابل ارسال در FormData.
@@ -203,7 +206,8 @@ export default function BarbaerStep5({
         return (
           !service.name.trim() ||
           !Number.isFinite(price) ||
-          price < 100_000 ||
+          price < MIN_SERVICE_PRICE ||
+          price > MAX_SERVICE_PRICE ||
           !Number.isInteger(duration) ||
           duration <= 0 ||
           !depositOk

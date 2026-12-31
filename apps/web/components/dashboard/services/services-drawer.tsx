@@ -4,6 +4,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import * as z from 'zod';
 
 import FormProvider from '@/components/form/form-provider';
@@ -45,6 +46,11 @@ type FormData = z.infer<typeof schema>;
 const CUSTOM_DURATIONS_KEY = 'monshim:custom-service-durations';
 const CUSTOM_DURATION_VALUE = '__custom-duration';
 const PRESET_DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180];
+// سقف مدت زمان: ۲۴ ساعت — همان قیدی که API هم اعمال می‌کند.
+const MAX_DURATION_MINUTES = 24 * 60;
+// بازه مجاز قیمت‌ها — همان قیود ۱۰۰ هزار تا ۱۰۰ میلیون تومان در API.
+const MIN_SERVICE_PRICE = 100_000;
+const MAX_SERVICE_PRICE = 100_000_000;
 
 function durationOption(value: number) {
   return { value: String(value), text: slotIntervalLabel(value) };
@@ -64,7 +70,11 @@ function readCustomDurations(): number[] {
     );
     return Array.isArray(parsed)
       ? parsed.filter(
-          v => Number.isInteger(v) && v >= 1 && !PRESET_DURATIONS.includes(v),
+          v =>
+            Number.isInteger(v) &&
+            v >= 1 &&
+            v <= MAX_DURATION_MINUTES &&
+            !PRESET_DURATIONS.includes(v),
         )
       : [];
   } catch {
@@ -154,7 +164,14 @@ export function ServiceDrawer({
 
   const handleAddCustomDuration = () => {
     const minutes = parseFaNumber(draftHours) * 60 + parseFaNumber(draftMinutes);
-    if (!Number.isInteger(minutes) || minutes < 1) return;
+    if (!Number.isInteger(minutes) || minutes < 1) {
+      toast.error('مدت زمان را وارد کنید؛ حداقل ۱ دقیقه.');
+      return;
+    }
+    if (minutes > MAX_DURATION_MINUTES) {
+      toast.error('حداکثر مدت زمان ۲۴ ساعت است.');
+      return;
+    }
 
     const next = [...new Set([...customDurations, minutes])]
       .filter(v => !PRESET_DURATIONS.includes(v))
@@ -177,10 +194,19 @@ export function ServiceDrawer({
   const onSubmit = (data: FormData) => {
     const price = unformatNumberInput(data.price);
 
-    if (price < 100_000) {
+    if (price < MIN_SERVICE_PRICE) {
       methods.setError('price', {
         type: 'manual',
         message: 'قیمت باید حداقل ۱۰۰ هزار تومان باشد.',
+      });
+
+      return;
+    }
+
+    if (price > MAX_SERVICE_PRICE) {
+      methods.setError('price', {
+        type: 'manual',
+        message: 'قیمت نمی‌تواند بیشتر از ۱۰۰ میلیون تومان باشد.',
       });
 
       return;
@@ -191,7 +217,7 @@ export function ServiceDrawer({
       : null;
 
     if (depositPrice !== null) {
-      if (depositPrice < 100_000) {
+      if (depositPrice < MIN_SERVICE_PRICE) {
         methods.setError('depositPrice', {
           type: 'manual',
           message: 'حداقل مبلغ بیعانه ۱۰۰ هزار تومان است.',
@@ -266,11 +292,10 @@ export function ServiceDrawer({
           />
           <RHFNumberInput
             name="price"
-            label="مبلغ کل (تومان) — حداقل ۱۰۰ هزار تومان"
+            label="مبلغ کل (تومان) — بین ۱۰۰ هزار تومان تا ۱۰۰ میلیون تومان"
             outputType="string"
             placeholder="مثلاً ۱۵۰۰۰۰"
             allowDecimal={false}
-            max={9999999999}
           />
           <RHFNumberInput
             name="depositPrice"
@@ -278,7 +303,6 @@ export function ServiceDrawer({
             outputType="string"
             placeholder="بین ۱۰۰ هزار تومان تا ۳۰٪ مبلغ کل"
             allowDecimal={false}
-            max={9999999999}
           />
           <RHFSelect
             name="duration"
@@ -290,7 +314,7 @@ export function ServiceDrawer({
           {showCustomDuration && (
             <div className="space-y-3 rounded-xl border border-border p-3">
               <p className="text-xs font-medium text-muted-foreground">
-                تعیین مدت زمان دیگر — هر مدتی که بخواهید (ساعت + دقیقه)
+                تعیین مدت زمان دیگر — حداکثر تا ۲۴ ساعت (ساعت + دقیقه)
               </p>
               <div className="flex items-center gap-2">
                 <div className="flex flex-1 items-center gap-1.5">

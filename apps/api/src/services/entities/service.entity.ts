@@ -16,16 +16,18 @@ export class Service {
   @Column({ length: 100 })
   name: string; // نام خدمت (مثلاً "کوتاهی مو")
 
+  // سقف قیمت ۱۰۰ میلیون تومان است؛ decimal(10,2) فقط تا ۹۹٬۹۹۹٬۹۹۹٫۹۹
+  // جا می‌گیرد، پس دقت روی ۱۱ رقم تنظیم شده است.
   @Column({
     type: 'decimal',
-    precision: 10,
+    precision: 11,
     scale: 2,
   })
   price: number; // مبلغ کل سرویس
 
   @Column({
     type: 'decimal',
-    precision: 10,
+    precision: 11,
     scale: 2,
     nullable: true,
   })

@@ -3,6 +3,7 @@
 
 import { Check, Clock, Loader2, Plus, Timer, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 
 import DashboardShell from '@/components/dashboard/layout/dashboard-shell';
 import { WorkHoursDrawer } from '@/components/dashboard/work-hours/work-hours-drawer';
@@ -33,6 +34,9 @@ const CUSTOM_INTERVALS_KEY = 'monshim:custom-slot-intervals';
 
 const SLOT_INTERVAL_PRESETS = [30, 45, 60];
 
+// سقف فاصله زمانی: ۲۴ ساعت — همان قیدی که API هم اعمال می‌کند.
+const MAX_INTERVAL_MINUTES = 24 * 60;
+
 interface IntervalOption {
   value: number;
   label: string;
@@ -62,7 +66,10 @@ function readCustomIntervals(): number[] {
     return parsed
       .filter(
         (v): v is number =>
-          typeof v === 'number' && Number.isInteger(v) && v >= 1,
+          typeof v === 'number' &&
+          Number.isInteger(v) &&
+          v >= 1 &&
+          v <= MAX_INTERVAL_MINUTES,
       )
       .filter(v => !SLOT_INTERVAL_PRESETS.includes(v));
   } catch {
@@ -71,7 +78,12 @@ function readCustomIntervals(): number[] {
 }
 
 function normalizeInterval(value?: number | null): number {
-  if (typeof value === 'number' && Number.isInteger(value) && value >= 1) {
+  if (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= MAX_INTERVAL_MINUTES
+  ) {
     return value;
   }
   return 30;
@@ -131,10 +143,15 @@ export default function WorkHoursPage() {
       raw.trim() === ''
         ? 0
         : Number(raw.replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))));
-    // هیچ محدودیت بازه‌ای ندارد؛ هر مجموعِ دقیقه‌ایِ مثبت پذیرفته می‌شود
+    // بازه باید عدد صحیح بین ۱ دقیقه تا ۲۴ ساعت باشد
     // (مثلاً ۹۰ دقیقه در فیلد دقیقه هم معتبر است و به ساعت تبدیل می‌شود).
     const parsed = toNumber(draftHours) * 60 + toNumber(draftMinutes);
     if (!Number.isInteger(parsed) || parsed < 1) {
+      toast.error('فاصله زمانی را وارد کنید؛ حداقل ۱ دقیقه.');
+      return;
+    }
+    if (parsed > MAX_INTERVAL_MINUTES) {
+      toast.error('حداکثر فاصله زمانی ۲۴ ساعت است.');
       return;
     }
     const next = [...new Set([...customIntervals, parsed])].sort(
@@ -314,7 +331,7 @@ export default function WorkHoursPage() {
                 </span>
               </div>
               <span className="text-[11px] text-gray-500">
-                هر فاصله‌ای که بخواهید (ساعت + دقیقه)
+                حداکثر تا ۲۴ ساعت (ساعت + دقیقه)
               </span>
             </button>
           </div>

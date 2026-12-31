@@ -17,6 +17,9 @@ const MIN_DEPOSIT = 100_000;
 // حداقل مبلغ هر خدمت: ۱۰۰ هزار تومان
 const MIN_SERVICE_PRICE = 100_000;
 
+// سقف مبلغ هر خدمت: ۱۰۰ میلیون تومان — همان قیدی که API هم اعمال می‌کند.
+const MAX_SERVICE_PRICE = 100_000_000;
+
 const DEPOSIT_MAX_RATIO = 0.3;
 
 function parseAmount(value: string): number | null {
@@ -104,7 +107,12 @@ export default function BarbaerStep4({ onSubmit }: Step4Props) {
       if (!service.price.trim()) return true;
 
       const price = parseAmount(service.price);
-      if (price === null || price < MIN_SERVICE_PRICE) return true;
+      if (
+        price === null ||
+        price < MIN_SERVICE_PRICE ||
+        price > MAX_SERVICE_PRICE
+      )
+        return true;
 
       // اگر بیعانه وارد شده اعتبارسنجی کن
       if (getDepositError(service)) return true;
@@ -123,12 +131,18 @@ export default function BarbaerStep4({ onSubmit }: Step4Props) {
       const hasInvalidDeposit = invalidServices.some(
         s => getDepositError(s) !== null,
       );
+      const hasTooHighPrice = invalidServices.some(s => {
+        const price = parseAmount(s.price);
+        return price !== null && price > MAX_SERVICE_PRICE;
+      });
 
       if (hasInvalidDeposit) {
         toast.error('مبلغ بیعانه باید بین ۱۰۰ هزار تومان تا ۳۰٪ مبلغ کل باشد.');
+      } else if (hasTooHighPrice) {
+        toast.error('قیمت هر خدمت حداکثر ۱۰۰ میلیون تومان است.');
       } else {
         toast.error(
-          'لطفاً نام، مبلغ کل (حداقل ۱۰۰ هزار تومان) و مدت زمان همه خدمات را به درستی وارد کنید.',
+          'لطفاً نام، مبلغ کل (بین ۱۰۰ هزار تومان تا ۱۰۰ میلیون تومان) و مدت زمان همه خدمات را به درستی وارد کنید.',
         );
       }
 

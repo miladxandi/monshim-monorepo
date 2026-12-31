@@ -41,8 +41,16 @@ const DAYS = [
 
 type HoursByDay = Record<number, { startTime: string; endTime: string }[]>;
 
+// سقف فاصله زمانی: ۲۴ ساعت — همان قیدی که API هم اعمال می‌کند.
+const MAX_INTERVAL_MINUTES = 24 * 60;
+
 function normalizeInterval(value?: number | null): SlotIntervalMinutes {
-  if (typeof value === 'number' && Number.isInteger(value) && value >= 1) {
+  if (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= MAX_INTERVAL_MINUTES
+  ) {
     return value;
   }
   return 30;
