@@ -58,7 +58,9 @@ export default function SupportPage() {
   }
 
   return (
-    <div className="p-4">
+    // تنها صفحهٔ داشبورد بدون `DashboardShell`؛ رزرو فضای نوار پایین
+    // موبایل و پدینگ داخلی همان `main` است.
+    <div className="safe-bottom lg:pb-0">
       {/* هدر */}
       <div className="flex items-center justify-between gap-3 mb-4">
         <div>

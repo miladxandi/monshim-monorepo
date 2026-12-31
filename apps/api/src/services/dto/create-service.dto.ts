@@ -11,6 +11,8 @@ import { NormalizeNumber } from 'src/common/utils/digits.util';
 
 // حداقل بیعانه: ۱۰۰ هزار تومان
 export const MIN_DEPOSIT_PRICE = 100_000;
+// حداقل مبلغ هر خدمت: ۱۰۰ هزار تومان
+export const MIN_SERVICE_PRICE = 100_000;
 // حداکثر بیعانه: ۳۰٪ مبلغ کل
 export const DEPOSIT_MAX_RATIO = 0.3;
 
@@ -21,7 +23,9 @@ export class CreateServiceDto {
 
   @NormalizeNumber()
   @IsNumber()
-  @Min(0)
+  @Min(MIN_SERVICE_PRICE, {
+    message: 'حداقل مبلغ هر خدمت ۱۰۰ هزار تومان است',
+  })
   price: number;
 
   @IsOptional()

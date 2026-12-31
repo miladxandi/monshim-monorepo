@@ -74,6 +74,11 @@ type BarberPageProps = {
 
 const REVIEWS_LIMIT = 50;
 
+// کف قیمت هر خدمت: ۱۰۰ هزار تومان — همان قیدی که در مسیرهای ثبت/ویرایش
+// (API + داشبورد + ثبت‌نام) اعمال می‌شود. خدمات قدیمیِ زیر این مبلغ در
+// صفحهٔ عمومی نمایش داده نمی‌شوند تا تعرفهٔ نامعتبر به کاربر نشان داده نشود.
+const MIN_SERVICE_PRICE = 100_000;
+
 const HERO_BOTTOM_BLUR_MASK =
   'linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 50%, rgba(0,0,0,0.38) 78%, rgba(0,0,0,0) 100%)';
 
@@ -247,7 +252,11 @@ export default async function PublicBarberPage({ params }: BarberPageProps) {
   });
   const sameAs = [instagramUrl, telegramUrl].filter(Boolean);
 
-  const offers = barber.services.map(service => ({
+  const services = barber.services.filter(
+    service => Number(service.price) >= MIN_SERVICE_PRICE,
+  );
+
+  const offers = services.map(service => ({
     '@type': 'Offer',
     name: service.name,
     price: Number(service.price) * 10,
@@ -276,7 +285,7 @@ export default async function PublicBarberPage({ params }: BarberPageProps) {
    * `priceRange` فقط از قیمت‌های واقعیِ خدماتِ فعال ساخته می‌شود.
    * اگر خدمتی قیمت نداشته باشد، این فیلد حذف می‌شود (نه مقدار جعلی).
    */
-  const pricedServices = barber.services
+  const pricedServices = services
     .map(service => Number(service.price))
     .filter(price => Number.isFinite(price) && price > 0);
   const priceRange =
@@ -658,7 +667,7 @@ export default async function PublicBarberPage({ params }: BarberPageProps) {
           </section>
 
           {/* ۵. خدمات و تعرفه‌های سالن */}
-          {barber.services.length > 0 && (
+          {services.length > 0 && (
             <section
               aria-labelledby="services-heading"
               className="rounded-[28px] border border-primary/15 bg-white p-5 shadow-xs sm:p-6"
@@ -672,12 +681,12 @@ export default async function PublicBarberPage({ params }: BarberPageProps) {
                   خدمات و تعرفه‌ها
                 </h2>
                 <span className="rounded-full bg-primary-2 px-2.5 py-1 text-[11px] font-bold text-primary">
-                  {toPersianDigits(barber.services.length)} خدمت فعال
+                  {toPersianDigits(services.length)} خدمت فعال
                 </span>
               </div>
 
               <ul className="mt-4 space-y-2.5">
-                {barber.services.map(service => {
+                {services.map(service => {
                   const hasDeposit =
                     service.depositPrice != null &&
                     Number(service.depositPrice) > 0;

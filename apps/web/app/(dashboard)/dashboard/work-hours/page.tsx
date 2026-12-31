@@ -1,8 +1,8 @@
 // app/(dashboard)/dashboard/work-hours/page.tsx
 'use client';
 
-import { Check, Clock, Loader2, Plus, Timer } from 'lucide-react';
-import { useState } from 'react';
+import { Check, Clock, Loader2, Plus, Timer, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 import DashboardShell from '@/components/dashboard/layout/dashboard-shell';
 import { WorkHoursDrawer } from '@/components/dashboard/work-hours/work-hours-drawer';
@@ -13,11 +13,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { toFa } from '@/lib/jalali';
 import { cn } from '@/lib/utils';
 import {
+  slotIntervalLabel,
   useMyBarberProfile,
   useUpdateSlotInterval,
   useWorkHours,
 } from '@/services/features/barber/hooks';
-import type { SlotIntervalMinutes } from '@/services/features/barber/types';
 
 const DAYS = [
   'شنبه',
@@ -29,35 +29,49 @@ const DAYS = [
   'جمعه',
 ];
 
-export const SLOT_INTERVAL_OPTIONS: {
-  value: SlotIntervalMinutes;
+const CUSTOM_INTERVALS_KEY = 'monshim:custom-slot-intervals';
+
+const SLOT_INTERVAL_PRESETS = [30, 45, 60];
+
+interface IntervalOption {
+  value: number;
   label: string;
   sample: string;
-}[] = [
-  {
-    value: 15,
-    label: '۱۵ دقیقه',
-    sample: '۰۹:۰۰، ۰۹:۱۵، ۰۹:۳۰',
-  },
-  {
-    value: 30,
-    label: '۳۰ دقیقه',
-    sample: '۰۹:۰۰، ۰۹:۳۰، ۱۰:۰۰',
-  },
-  {
-    value: 45,
-    label: '۴۵ دقیقه',
-    sample: '۰۹:۰۰، ۰۹:۴۵، ۱۰:۳۰',
-  },
-  {
-    value: 60,
-    label: '۱ ساعت',
-    sample: '۰۹:۰۰، ۱۰:۰۰، ۱۱:۰۰',
-  },
-];
+}
 
-function normalizeInterval(value?: number | null): SlotIntervalMinutes {
-  if (value === 15 || value === 30 || value === 45 || value === 60) {
+function faTime(totalMinutes: number): string {
+  const m = ((totalMinutes % 1440) + 1440) % 1440;
+  const hh = String(Math.floor(m / 60)).padStart(2, '0');
+  const mm = String(m % 60).padStart(2, '0');
+  return toFa(`${hh}:${mm}`);
+}
+
+function intervalOption(value: number): IntervalOption {
+  return {
+    value,
+    label: slotIntervalLabel(value),
+    sample: [0, 1, 2].map(k => faTime(540 + k * value)).join('، '),
+  };
+}
+
+function readCustomIntervals(): number[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_INTERVALS_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (v): v is number =>
+          typeof v === 'number' && Number.isInteger(v) && v >= 1,
+      )
+      .filter(v => !SLOT_INTERVAL_PRESETS.includes(v));
+  } catch {
+    return [];
+  }
+}
+
+function normalizeInterval(value?: number | null): number {
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 1) {
     return value;
   }
   return 30;
@@ -69,20 +83,77 @@ export default function WorkHoursPage() {
   const updateIntervalMutation = useUpdateSlotInterval();
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [customIntervals, setCustomIntervals] = useState<number[]>([]);
+  const [isAddingCustom, setIsAddingCustom] = useState(false);
+  const [draftHours, setDraftHours] = useState('');
+  const [draftMinutes, setDraftMinutes] = useState('');
+
+  const persistCustomIntervals = (next: number[]) => {
+    setCustomIntervals(next);
+    try {
+      localStorage.setItem(CUSTOM_INTERVALS_KEY, JSON.stringify(next));
+    } catch {
+      // حافظه محلی در دسترس نیست؛ مقدار بازه در همان نشست انتخاب می‌شود.
+    }
+  };
+
+  // خواندن localStorage باید بعد از hydration انجام شود؛ در رندر اولیه
+  // (SSR) خالی می‌ماند تا HTML سرور و کلاینت یکسان بمانند.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCustomIntervals(readCustomIntervals());
+  }, []);
 
   const isLoading = workHoursLoading || profileLoading;
   const currentInterval = normalizeInterval(
     profileData?.data?.slotIntervalMinutes,
   );
-  const currentOption =
-    SLOT_INTERVAL_OPTIONS.find(opt => opt.value === currentInterval) ??
-    SLOT_INTERVAL_OPTIONS[1];
 
-  const handleSelectInterval = (nextInterval: SlotIntervalMinutes) => {
+  // مقدار فعلیِ سفارشی (مثلاً ثبت‌شده در دستگاه دیگری) همیشه در فهرست می‌ماند.
+  const allCustom = [...new Set([...customIntervals, currentInterval])]
+    .filter(v => !SLOT_INTERVAL_PRESETS.includes(v))
+    .sort((a, b) => a - b);
+  const options: IntervalOption[] = [
+    ...[...SLOT_INTERVAL_PRESETS, ...allCustom].map(intervalOption),
+  ];
+  const currentOption =
+    options.find(opt => opt.value === currentInterval) ?? options[0];
+
+  const handleSelectInterval = (nextInterval: number) => {
     if (nextInterval === currentInterval || updateIntervalMutation.isPending) {
       return;
     }
     updateIntervalMutation.mutate(nextInterval);
+  };
+
+  const handleAddCustom = () => {
+    const toNumber = (raw: string) =>
+      raw.trim() === ''
+        ? 0
+        : Number(raw.replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))));
+    // هیچ محدودیت بازه‌ای ندارد؛ هر مجموعِ دقیقه‌ایِ مثبت پذیرفته می‌شود
+    // (مثلاً ۹۰ دقیقه در فیلد دقیقه هم معتبر است و به ساعت تبدیل می‌شود).
+    const parsed = toNumber(draftHours) * 60 + toNumber(draftMinutes);
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      return;
+    }
+    const next = [...new Set([...customIntervals, parsed])].sort(
+      (a, b) => a - b,
+    );
+    persistCustomIntervals(next);
+    setIsAddingCustom(false);
+    setDraftHours('');
+    setDraftMinutes('');
+    handleSelectInterval(parsed);
+  };
+
+  // حذف فقط برای گزینه‌های دلخواه (غیر از بازه‌های آماده) نمایش داده می‌شود.
+  // اگر گزینه حذف‌شده همان بازه فعال باشد، فهرست روی اولین گزینه بازمی‌گردد.
+  const handleRemoveCustom = (value: number) => {
+    persistCustomIntervals(customIntervals.filter(v => v !== value));
+    if (currentInterval === value) {
+      handleSelectInterval(SLOT_INTERVAL_PRESETS[0]);
+    }
   };
 
   if (isLoading) {
@@ -148,63 +219,166 @@ export default function WorkHoursPage() {
             aria-label="انتخاب فاصله زمانی نوبت‌ها"
             className="grid grid-cols-2 gap-2.5 sm:grid-cols-4"
           >
-            {SLOT_INTERVAL_OPTIONS.map(option => {
+            {options.map(option => {
               const selected = currentInterval === option.value;
               const isSavingThis =
                 updateIntervalMutation.isPending &&
                 updateIntervalMutation.variables === option.value;
+              const isCustom = !SLOT_INTERVAL_PRESETS.includes(option.value);
 
               return (
-                <button
-                  key={option.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  disabled={updateIntervalMutation.isPending}
-                  onClick={() => handleSelectInterval(option.value)}
-                  className={cn(
-                    'relative flex flex-col items-start gap-1.5 rounded-2xl border-2 p-3.5 text-right transition-all disabled:opacity-65',
-                    selected
-                      ? 'border-primary bg-primary-3 shadow-xs'
-                      : 'border-gray-100 bg-gray-50/70 hover:border-primary/35 hover:bg-white',
+                <div key={option.value} className="relative">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    disabled={updateIntervalMutation.isPending}
+                    onClick={() => handleSelectInterval(option.value)}
+                    className={cn(
+                      'flex w-full flex-col items-start gap-1.5 rounded-2xl border-2 p-3.5 text-right transition-all disabled:opacity-65',
+                      selected
+                        ? 'border-primary bg-primary-3 shadow-xs'
+                        : 'border-gray-100 bg-gray-50/70 hover:border-primary/35 hover:bg-white',
+                    )}
+                  >
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <span
+                        className={cn(
+                          'text-sm font-black sm:text-base',
+                          selected ? 'text-primary' : 'text-gray-800',
+                        )}
+                      >
+                        {option.label}
+                      </span>
+
+                      <span
+                        className={cn(
+                          'flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors',
+                          selected
+                            ? 'border-primary bg-primary text-white'
+                            : 'border-gray-300 bg-white text-transparent',
+                        )}
+                      >
+                        {isSavingThis ? (
+                          <Loader2
+                            size={12}
+                            className="animate-spin text-primary"
+                          />
+                        ) : (
+                          <Check size={12} strokeWidth={3} />
+                        )}
+                      </span>
+                    </div>
+
+                    <span className="text-[11px] text-gray-500">
+                      نمونه: {option.sample}
+                    </span>
+                  </button>
+
+                  {isCustom && (
+                    <button
+                      type="button"
+                      aria-label={`حذف بازه ${option.label}`}
+                      disabled={updateIntervalMutation.isPending}
+                      onClick={() => handleRemoveCustom(option.value)}
+                      className="absolute -top-1.5 -left-1.5 z-10 flex size-5 items-center justify-center rounded-full border border-white bg-red-500 text-white shadow-sm transition-colors hover:bg-red-600 disabled:opacity-60"
+                    >
+                      <X size={11} strokeWidth={3} />
+                    </button>
                   )}
-                >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <span
-                      className={cn(
-                        'text-sm font-black sm:text-base',
-                        selected ? 'text-primary' : 'text-gray-800',
-                      )}
-                    >
-                      {option.label}
-                    </span>
-
-                    <span
-                      className={cn(
-                        'flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors',
-                        selected
-                          ? 'border-primary bg-primary text-white'
-                          : 'border-gray-300 bg-white text-transparent',
-                      )}
-                    >
-                      {isSavingThis ? (
-                        <Loader2
-                          size={12}
-                          className="animate-spin text-primary"
-                        />
-                      ) : (
-                        <Check size={12} strokeWidth={3} />
-                      )}
-                    </span>
-                  </div>
-
-                  <span className="text-[11px] text-gray-500">
-                    نمونه: {option.sample}
-                  </span>
-                </button>
+                </div>
               );
             })}
+
+            {/* همیشه آخرین گزینه: افزودن فاصله دلخواه */}
+            <button
+              type="button"
+              disabled={updateIntervalMutation.isPending}
+              onClick={() => {
+                setIsAddingCustom(v => !v);
+                setDraftHours('');
+                setDraftMinutes('');
+              }}
+              aria-expanded={isAddingCustom}
+              className={cn(
+                'relative flex flex-col items-start gap-1.5 rounded-2xl border-2 border-dashed p-3.5 text-right transition-all disabled:opacity-65',
+                isAddingCustom
+                  ? 'border-primary bg-primary-3 shadow-xs'
+                  : 'border-gray-200 bg-white/60 hover:border-primary/35 hover:bg-white',
+              )}
+            >
+              <div className="flex w-full items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-sm font-black text-gray-800 sm:text-base">
+                  <Plus size={16} className="text-primary" />
+                  تعیین فاصله زمانی دیگر
+                </span>
+              </div>
+              <span className="text-[11px] text-gray-500">
+                هر فاصله‌ای که بخواهید (ساعت + دقیقه)
+              </span>
+            </button>
           </div>
+
+          {isAddingCustom && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={1}
+                  autoFocus
+                  value={draftMinutes}
+                  onChange={e => setDraftMinutes(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddCustom();
+                    }
+                  }}
+                  placeholder="۳۰"
+                  aria-label="دقیقه فاصله زمانی دلخواه"
+                  className="h-10 w-16 rounded-xl border border-gray-200 bg-white px-3 text-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                />
+                <span className="text-xs text-gray-500">دقیقه</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={1}
+                  value={draftHours}
+                  onChange={e => setDraftHours(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddCustom();
+                    }
+                  }}
+                  placeholder="۱"
+                  aria-label="ساعت فاصله زمانی دلخواه"
+                  className="h-10 w-16 rounded-xl border border-gray-200 bg-white px-3 text-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                />
+                <span className="text-xs text-gray-500">ساعت</span>
+              </div>
+              <Button size="sm" onClick={handleAddCustom} className="gap-1.5">
+                <Plus size={14} />
+                افزودن
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setIsAddingCustom(false);
+                  setDraftHours('');
+                  setDraftMinutes('');
+                }}
+              >
+                انصراف
+              </Button>
+            </div>
+          )}
         </AppCard>
       </FadeIn>
 

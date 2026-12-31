@@ -14,7 +14,7 @@ import {
   ValidatorConstraint,
   ValidatorConstraintInterface,
 } from 'class-validator';
-import { ALLOWED_SLOT_INTERVAL_MINUTES } from 'src/booking/slot-intervals';
+import { MIN_SLOT_INTERVAL_MINUTES } from 'src/booking/slot-intervals';
 import {
   extractSocialHandle,
   INSTAGRAM_HANDLE_MESSAGE,
@@ -112,11 +112,15 @@ export class UpdateBarberDto {
   @IsString()
   workEndTime?: string | null;
 
+  /**
+   * فاصله زمانی نوبت‌ها (دقیقه). محدودیت بازه‌ای ندارد؛ فقط عدد صحیح مثبت
+   * است چون برای تولید اسلات‌ها استفاده می‌شود.
+   */
   @IsOptional()
   @NormalizeNumber()
-  @IsInt()
-  @IsIn([...ALLOWED_SLOT_INTERVAL_MINUTES], {
-    message: 'بازه زمانی رزرو باید یکی از مقادیر ۱۵، ۳۰، ۴۵ یا ۶۰ دقیقه باشد',
+  @IsInt({ message: 'بازه زمانی رزرو باید عدد صحیح باشد' })
+  @Min(MIN_SLOT_INTERVAL_MINUTES, {
+    message: 'بازه زمانی رزرو باید حداقل ۱ دقیقه باشد',
   })
   slotIntervalMinutes?: number;
 

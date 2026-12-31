@@ -18,6 +18,7 @@ import { NormalizeDigits, NormalizeNumber } from 'src/common/utils/digits.util';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 
 export const MIN_DEPOSIT_PRICE = 100_000;
+export const MIN_SERVICE_PRICE = 100_000;
 
 class ServiceInputDto {
   @IsString()
@@ -27,6 +28,9 @@ class ServiceInputDto {
   @NormalizeNumber()
   @IsNumber()
   @IsNotEmpty()
+  @Min(MIN_SERVICE_PRICE, {
+    message: 'حداقل مبلغ هر خدمت ۱۰۰ هزار تومان است',
+  })
   price: number;
 
   @IsOptional()

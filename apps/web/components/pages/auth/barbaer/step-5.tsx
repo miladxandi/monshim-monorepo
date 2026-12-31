@@ -203,7 +203,7 @@ export default function BarbaerStep5({
         return (
           !service.name.trim() ||
           !Number.isFinite(price) ||
-          price <= 0 ||
+          price < 100_000 ||
           !Number.isInteger(duration) ||
           duration <= 0 ||
           !depositOk

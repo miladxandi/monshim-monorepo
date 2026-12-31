@@ -274,6 +274,7 @@ export default function DashboardPage() {
                 icon={<MapPin size={15} />}
                 label="آدرس"
                 value={profile?.address || 'ثبت نشده'}
+                wrap
               />
               <InfoRow
                 icon={<Phone size={15} />}
@@ -379,11 +380,13 @@ function InfoRow({
   label,
   value,
   ltr,
+  wrap,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
   ltr?: boolean;
+  wrap?: boolean;
 }) {
   return (
     <div className="flex items-center gap-2.5">
@@ -393,9 +396,9 @@ function InfoRow({
       <div className="min-w-0 flex-1 text-right">
         <p className="text-[11px] text-gray-400 font-medium">{label}</p>
         <p
-          className={`text-xs font-bold text-gray-800 mt-0.5 truncate ${
-            ltr ? 'dir-ltr text-left' : ''
-          }`}
+          className={`text-xs font-bold text-gray-800 mt-0.5 w-full ${
+            wrap ? 'break-words' : 'truncate'
+          } ${ltr ? 'dir-ltr text-left' : ''}`}
         >
           {value}
         </p>

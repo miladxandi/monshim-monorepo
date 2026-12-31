@@ -3,5 +3,9 @@ interface DashboardShellProps {
 }
 
 export default function DashboardShell({ children }: DashboardShellProps) {
-  return <div className="space-y-2 lg:space-y-5">{children}</div>;
+  return (
+    // `safe-bottom`: نوار پایین موبایل fixed است؛ بدون رزرو فضا، آخرین
+    // کارت/ردیف صفحه زیر آن گم می‌شود. در دسکتاپ نوار پایین نیست.
+    <div className="safe-bottom space-y-2 lg:space-y-5 lg:pb-0">{children}</div>
+  );
 }

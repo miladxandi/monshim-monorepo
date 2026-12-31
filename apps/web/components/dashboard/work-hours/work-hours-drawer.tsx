@@ -42,7 +42,7 @@ const DAYS = [
 type HoursByDay = Record<number, { startTime: string; endTime: string }[]>;
 
 function normalizeInterval(value?: number | null): SlotIntervalMinutes {
-  if (value === 15 || value === 30 || value === 45 || value === 60) {
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 1) {
     return value;
   }
   return 30;
@@ -144,8 +144,7 @@ function WorkHoursDrawerForm({
     });
   };
 
-  const pickerStep: 15 | 30 =
-    initialInterval === 15 || initialInterval === 45 ? 15 : 30;
+  const pickerStep: 15 | 30 = initialInterval % 15 === 0 ? 15 : 30;
 
   return (
     <div className="space-y-4 px-4 pb-4">

@@ -31,7 +31,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <div className="lg:mr-60">
               <MobileNavigation />
 
-              <main className="p-4 lg:p-5 pb-28 lg:pb-8">{children}</main>
+              {/*
+              فضای پایین موبایل را فقط `DashboardShell` (کلاس `safe-bottom`)
+              رزرو می‌کند؛ `pb-28` اینجا روی آن سوار می‌شد و ~۲۰۰px فضای
+              مرده بالای نوار پایینِ fixed می‌ساخت.
+            */}
+            <main className="p-4 lg:p-5 lg:pb-8">{children}</main>
             </div>
           </div>
         </AuthProvider>

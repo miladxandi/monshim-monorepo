@@ -80,7 +80,7 @@ export interface Service {
   durationMinutes: number;
 }
 
-export type SlotIntervalMinutes = 15 | 30 | 45 | 60;
+export type SlotIntervalMinutes = number;
 
 export interface Barber {
   id: number;

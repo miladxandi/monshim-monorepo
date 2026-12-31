@@ -2,7 +2,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 
@@ -19,6 +19,7 @@ import {
   DrawerTitle,
 } from '@/components/ui/drawer';
 import { unformatNumberInput } from '@/lib/utils';
+import { slotIntervalLabel } from '@/services/features/barber/hooks';
 import {
   useCreateService,
   useUpdateService,
@@ -39,16 +40,37 @@ const schema = z.object({
 
 type FormData = z.infer<typeof schema>;
 
-const durationOptions = [
-  { value: '15', text: '۱۵ دقیقه' },
-  { value: '30', text: '۳۰ دقیقه' },
-  { value: '45', text: '۴۵ دقیقه' },
-  { value: '60', text: '۱ ساعت' },
-  { value: '90', text: '۱ ساعت و ۳۰ دقیقه' },
-  { value: '120', text: '۲ ساعت' },
-  { value: '150', text: '۲ ساعت و ۳۰ دقیقه' },
-  { value: '180', text: '۳ ساعت' },
-];
+// همان الگوی صفحهٔ «ساعات کاری»: گزینه‌های آماده + «تعیین مدت زمان دیگر»
+// که مقدار دلخواه (ساعت + دقیقه) اضافه شده و مثل بقیه گزینه می‌شود.
+const CUSTOM_DURATIONS_KEY = 'monshim:custom-service-durations';
+const CUSTOM_DURATION_VALUE = '__custom-duration';
+const PRESET_DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180];
+
+function durationOption(value: number) {
+  return { value: String(value), text: slotIntervalLabel(value) };
+}
+
+function parseFaNumber(raw: string): number {
+  if (raw.trim() === '') return 0;
+  const latin = raw.replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+  const num = Number(latin);
+  return Number.isFinite(num) ? num : 0;
+}
+
+function readCustomDurations(): number[] {
+  try {
+    const parsed = JSON.parse(
+      window.localStorage.getItem(CUSTOM_DURATIONS_KEY) ?? '[]',
+    );
+    return Array.isArray(parsed)
+      ? parsed.filter(
+          v => Number.isInteger(v) && v >= 1 && !PRESET_DURATIONS.includes(v),
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 export function ServiceDrawer({
   open,
@@ -70,14 +92,31 @@ export function ServiceDrawer({
 
   const { reset, handleSubmit } = methods;
 
+  const [customDurations, setCustomDurations] = useState<number[]>([]);
+  const [showCustomDuration, setShowCustomDuration] = useState(false);
+  const [draftHours, setDraftHours] = useState('');
+  const [draftMinutes, setDraftMinutes] = useState('');
+  const lastDurationRef = useRef('30');
+
+  useEffect(() => {
+    if (open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- بازشدن درگاه، گزینه‌های دلخواه از حافظهٔ محلی خوانده می‌شود
+      setCustomDurations(readCustomDurations());
+       
+      setShowCustomDuration(false);
+    }
+  }, [open]);
+
   useEffect(() => {
     if (editingService) {
+      const duration = editingService.durationMinutes?.toString() ?? '30';
       reset({
         name: editingService.name,
         price: editingService.price?.toString() ?? '',
         depositPrice: editingService.depositPrice?.toString() ?? '',
-        duration: editingService.durationMinutes?.toString() ?? '30',
+        duration,
       });
+      lastDurationRef.current = duration;
     } else {
       reset({
         name: '',
@@ -85,11 +124,67 @@ export function ServiceDrawer({
         depositPrice: '',
         duration: '30',
       });
+      lastDurationRef.current = '30';
     }
   }, [editingService, reset, open]);
 
+  const editingDuration = Number(editingService?.durationMinutes);
+  const durationItems = [
+    ...PRESET_DURATIONS.map(durationOption),
+    ...[...customDurations].sort((a, b) => a - b).map(durationOption),
+    ...(Number.isInteger(editingDuration) &&
+    editingDuration >= 1 &&
+    !PRESET_DURATIONS.includes(editingDuration) &&
+    !customDurations.includes(editingDuration)
+      ? [durationOption(editingDuration)]
+      : []),
+    { value: CUSTOM_DURATION_VALUE, text: 'تعیین مدت زمان دیگر' },
+  ];
+
+  const handleDurationSelect = (value: string) => {
+    if (value === CUSTOM_DURATION_VALUE) {
+      // مقدار فرم دست‌نخورده می‌ماند؛ فقط پنل ورودی مدت دلخواه باز می‌شود.
+      methods.setValue('duration', lastDurationRef.current);
+      setShowCustomDuration(true);
+      return;
+    }
+    lastDurationRef.current = value;
+    setShowCustomDuration(false);
+  };
+
+  const handleAddCustomDuration = () => {
+    const minutes = parseFaNumber(draftHours) * 60 + parseFaNumber(draftMinutes);
+    if (!Number.isInteger(minutes) || minutes < 1) return;
+
+    const next = [...new Set([...customDurations, minutes])]
+      .filter(v => !PRESET_DURATIONS.includes(v))
+      .sort((a, b) => a - b);
+    setCustomDurations(next);
+    try {
+      window.localStorage.setItem(CUSTOM_DURATIONS_KEY, JSON.stringify(next));
+    } catch {
+      // حافظهٔ محلی در حالت خصوصی در دسترس نیست؛ گزینه فقط برای همین نشست می‌ماند.
+    }
+
+    const value = String(minutes);
+    lastDurationRef.current = value;
+    methods.setValue('duration', value);
+    setShowCustomDuration(false);
+    setDraftHours('');
+    setDraftMinutes('');
+  };
+
   const onSubmit = (data: FormData) => {
     const price = unformatNumberInput(data.price);
+
+    if (price < 100_000) {
+      methods.setError('price', {
+        type: 'manual',
+        message: 'قیمت باید حداقل ۱۰۰ هزار تومان باشد.',
+      });
+
+      return;
+    }
 
     const depositPrice = data.depositPrice
       ? unformatNumberInput(data.depositPrice)
@@ -141,6 +236,7 @@ export function ServiceDrawer({
 
   const handleClose = () => {
     reset();
+    setShowCustomDuration(false);
     onOpenChange(false);
   };
 
@@ -170,7 +266,7 @@ export function ServiceDrawer({
           />
           <RHFNumberInput
             name="price"
-            label="مبلغ کل (تومان)"
+            label="مبلغ کل (تومان) — حداقل ۱۰۰ هزار تومان"
             outputType="string"
             placeholder="مثلاً ۱۵۰۰۰۰"
             allowDecimal={false}
@@ -187,9 +283,77 @@ export function ServiceDrawer({
           <RHFSelect
             name="duration"
             label="مدت زمان"
-            items={durationOptions}
+            items={durationItems}
             placeholder="انتخاب مدت زمان"
+            onValueChange={handleDurationSelect}
           />
+          {showCustomDuration && (
+            <div className="space-y-3 rounded-xl border border-border p-3">
+              <p className="text-xs font-medium text-muted-foreground">
+                تعیین مدت زمان دیگر — هر مدتی که بخواهید (ساعت + دقیقه)
+              </p>
+              <div className="flex items-center gap-2">
+                <div className="flex flex-1 items-center gap-1.5">
+                  <input
+                    autoFocus
+                    inputMode="numeric"
+                    value={draftMinutes}
+                    onChange={e => setDraftMinutes(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddCustomDuration();
+                      }
+                    }}
+                    placeholder="۳۰"
+                    aria-label="دقیقه"
+                    className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm"
+                  />
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    دقیقه
+                  </span>
+                </div>
+                <div className="flex flex-1 items-center gap-1.5">
+                  <input
+                    inputMode="numeric"
+                    value={draftHours}
+                    onChange={e => setDraftHours(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddCustomDuration();
+                      }
+                    }}
+                    placeholder="۱"
+                    aria-label="ساعت"
+                    className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm"
+                  />
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    ساعت
+                  </span>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  className="flex-1"
+                  onClick={handleAddCustomDuration}
+                >
+                  افزودن
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => setShowCustomDuration(false)}
+                >
+                  انصراف
+                </Button>
+              </div>
+            </div>
+          )}
           <Button type="submit" className="w-full" disabled={isLoading}>
             {isLoading
               ? 'در حال ذخیره...'

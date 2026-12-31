@@ -310,7 +310,7 @@ export class BarberController {
       const interval = Number(dto.slotIntervalMinutes);
       if (!isAllowedSlotIntervalMinutes(interval)) {
         throw new BadRequestException(
-          'بازه زمانی رزرو باید یکی از مقادیر ۱۵، ۳۰، ۴۵ یا ۶۰ دقیقه باشد',
+          'بازه زمانی رزرو باید یک عدد صحیح دقیقه (حداقل ۱) باشد',
         );
       }
       profile.slotIntervalMinutes = interval;

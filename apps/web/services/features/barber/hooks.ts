@@ -176,6 +176,19 @@ export const useUpdateBarberProfile = () => {
   });
 };
 
+/**
+ * برچسب فارسیِ بازهٔ زمانی نوبت؛ مقادیر ۶۰ دقیقه و بیشتر به‌صورت ساعت
+ * (و باقی‌ماندهٔ دقیقه) خوانده می‌شوند، مثلاً ۹۰ → «۱ ساعت و ۳۰ دقیقه».
+ */
+export function slotIntervalLabel(minutes: number): string {
+  if (minutes < 60) return `${minutes.toLocaleString('fa-IR')} دقیقه`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return `${
+    hours === 1 ? '۱ ساعت' : `${hours.toLocaleString('fa-IR')} ساعت`
+  }${rest > 0 ? ` و ${rest.toLocaleString('fa-IR')} دقیقه` : ''}`;
+}
+
 export const useUpdateSlotInterval = () => {
   const queryClient = useQueryClient();
   const profileQueryKey = ['my-barber-profile'];
@@ -216,11 +229,9 @@ export const useUpdateSlotInterval = () => {
       );
     },
     onSuccess: (_data, slotIntervalMinutes) => {
-      const label =
-        slotIntervalMinutes === 60
-          ? '۱ ساعت'
-          : `${slotIntervalMinutes.toLocaleString('fa-IR')} دقیقه`;
-      toast.success(`فاصله زمانی نوبت‌ها روی ${label} تنظیم شد.`);
+      toast.success(
+        `فاصله زمانی نوبت‌ها روی ${slotIntervalLabel(slotIntervalMinutes)} تنظیم شد.`,
+      );
     },
     onSettled: () => {
       // همگام‌سازی نهایی با سرور بعد از موفقیت یا برگرداندن خطا.

@@ -11,6 +11,7 @@ import FadeIn from '@/components/shared/fade-in';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatPrice } from '@/lib/utils';
+import { slotIntervalLabel } from '@/services/features/barber/hooks';
 import {
   useDeleteService,
   useMyServices,
@@ -114,7 +115,7 @@ export default function ServicesPage() {
                   </h4>
                   <div className="flex gap-3 text-xs text-gray-500 mt-1 font-medium">
                     <span className="flex items-center gap-1">
-                      <Clock size={12} /> {service.durationMinutes} دقیقه
+                      <Clock size={12} /> {slotIntervalLabel(service.durationMinutes)}
                     </span>
                     <span className="flex items-center gap-1 text-primary-700 font-bold">
                       <Banknote size={12} /> {formatPrice(service.price)}

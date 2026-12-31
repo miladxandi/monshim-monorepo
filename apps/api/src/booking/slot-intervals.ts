@@ -6,9 +6,14 @@
  * واحد استفاده کنند.
  */
 
-export const ALLOWED_SLOT_INTERVAL_MINUTES = [15, 30, 45, 60] as const;
-export type SlotIntervalMinutes =
-  (typeof ALLOWED_SLOT_INTERVAL_MINUTES)[number];
+/**
+ * بازه‌های آماده برای انتخاب سریع در پنل؛ از سالن محدود نمی‌شود چون
+ * آرایشگر می‌تواند فاصله دلخواه خودش را («تعیین فاصله زمانی دیگر») ثبت کند.
+ */
+export const SLOT_INTERVAL_PRESETS = [30, 45, 60] as const;
+export const MIN_SLOT_INTERVAL_MINUTES = 1;
+export const MAX_SLOT_INTERVAL_MINUTES = Number.MAX_SAFE_INTEGER;
+export type SlotIntervalMinutes = number;
 export const DEFAULT_SLOT_INTERVAL_MINUTES: SlotIntervalMinutes = 30;
 
 export function isAllowedSlotIntervalMinutes(
@@ -17,7 +22,8 @@ export function isAllowedSlotIntervalMinutes(
   return (
     typeof value === 'number' &&
     Number.isInteger(value) &&
-    (ALLOWED_SLOT_INTERVAL_MINUTES as readonly number[]).includes(value)
+    value >= MIN_SLOT_INTERVAL_MINUTES &&
+    value <= MAX_SLOT_INTERVAL_MINUTES
   );
 }
 

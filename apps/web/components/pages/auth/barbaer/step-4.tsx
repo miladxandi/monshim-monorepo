@@ -14,6 +14,9 @@ import { useBarberSignupStore } from '@/store/useBarberSignupStore';
 
 const MIN_DEPOSIT = 100_000;
 
+// حداقل مبلغ هر خدمت: ۱۰۰ هزار تومان
+const MIN_SERVICE_PRICE = 100_000;
+
 const DEPOSIT_MAX_RATIO = 0.3;
 
 function parseAmount(value: string): number | null {
@@ -101,7 +104,7 @@ export default function BarbaerStep4({ onSubmit }: Step4Props) {
       if (!service.price.trim()) return true;
 
       const price = parseAmount(service.price);
-      if (price === null || price <= 0) return true;
+      if (price === null || price < MIN_SERVICE_PRICE) return true;
 
       // اگر بیعانه وارد شده اعتبارسنجی کن
       if (getDepositError(service)) return true;
@@ -125,7 +128,7 @@ export default function BarbaerStep4({ onSubmit }: Step4Props) {
         toast.error('مبلغ بیعانه باید بین ۱۰۰ هزار تومان تا ۳۰٪ مبلغ کل باشد.');
       } else {
         toast.error(
-          'لطفاً نام، مبلغ کل و مدت زمان همه خدمات را به درستی وارد کنید.',
+          'لطفاً نام، مبلغ کل (حداقل ۱۰۰ هزار تومان) و مدت زمان همه خدمات را به درستی وارد کنید.',
         );
       }
 
