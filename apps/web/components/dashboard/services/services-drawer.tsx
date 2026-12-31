@@ -24,7 +24,7 @@ import {
   MAX_SERVICE_PRICE,
   MIN_SERVICE_PRICE,
 } from '@/lib/pricing-band';
-import { toPersianDigits, unformatNumberInput } from '@/lib/utils';
+import { formatFaNumber, unformatNumberInput } from '@/lib/utils';
 import { slotIntervalLabel } from '@/services/features/barber/hooks';
 import {
   useCreateService,
@@ -200,7 +200,7 @@ export function ServiceDrawer({
     if (price < MIN_SERVICE_PRICE) {
       methods.setError('price', {
         type: 'manual',
-        message: `قیمت باید حداقل ${toPersianDigits(MIN_SERVICE_PRICE)} تومان باشد.`,
+        message: `قیمت باید حداقل ${formatFaNumber(MIN_SERVICE_PRICE)} تومان باشد.`,
       });
 
       return;
@@ -209,7 +209,7 @@ export function ServiceDrawer({
     if (price > MAX_SERVICE_PRICE) {
       methods.setError('price', {
         type: 'manual',
-        message: `قیمت نمی‌تواند بیشتر از ${toPersianDigits(MAX_SERVICE_PRICE)} تومان باشد.`,
+        message: `قیمت نمی‌تواند بیشتر از ${formatFaNumber(MAX_SERVICE_PRICE)} تومان باشد.`,
       });
 
       return;
@@ -295,7 +295,7 @@ export function ServiceDrawer({
           />
           <RHFNumberInput
             name="price"
-            label={`مبلغ کل (تومان) — بین ${toPersianDigits(MIN_SERVICE_PRICE)} تومان تا ${toPersianDigits(MAX_SERVICE_PRICE)} تومان`}
+            label={`مبلغ کل (تومان) — بین ${formatFaNumber(MIN_SERVICE_PRICE)} تومان تا ${formatFaNumber(MAX_SERVICE_PRICE)} تومان`}
             outputType="string"
             placeholder="مثلاً ۱۵۰۰۰۰"
             allowDecimal={false}

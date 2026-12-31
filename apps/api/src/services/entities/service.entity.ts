@@ -16,8 +16,6 @@ export class Service {
   @Column({ length: 100 })
   name: string; // نام خدمت (مثلاً "کوتاهی مو")
 
-  // سقف قیمت ۱۰۰ میلیون تومان است؛ decimal(10,2) فقط تا ۹۹٬۹۹۹٬۹۹۹٫۹۹
-  // جا می‌گیرد، پس دقت روی ۱۱ رقم تنظیم شده است.
   // Money columns stay DECIMAL(10,2) in production: the price ceiling
   // (packages/contracts/pricing/band.json) is derived from that width so that no
   // schema migration is required. bookings.price is DECIMAL(10,2) too and the

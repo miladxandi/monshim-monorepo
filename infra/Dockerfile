@@ -38,6 +38,7 @@ COPY pnpm-workspace.yaml pnpm-lock.yaml package.json turbo.json ./
 COPY apps/api/package.json ./apps/api/
 COPY packages/tsconfig/package.json ./packages/tsconfig/
 COPY packages/eslint-config/package.json ./packages/eslint-config/
+COPY packages/contracts/package.json ./packages/contracts/
 
 # ۲. نصب تمام workspace (فقط وابستگی‌های api در عمل استفاده می‌شوند)
 RUN pnpm install --frozen-lockfile \
@@ -46,6 +47,7 @@ RUN pnpm install --frozen-lockfile \
 # ۳. کد اپ + بسته‌های workspace که build به آن‌ها نیاز دارد
 COPY packages/tsconfig ./packages/tsconfig
 COPY packages/eslint-config ./packages/eslint-config
+COPY packages/contracts ./packages/contracts
 COPY apps/api ./apps/api
 
 WORKDIR /app/apps/api

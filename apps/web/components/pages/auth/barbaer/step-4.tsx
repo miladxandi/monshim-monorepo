@@ -13,7 +13,7 @@ import {
   MIN_DEPOSIT_PRICE,
   MIN_SERVICE_PRICE,
 } from '@/lib/pricing-band';
-import { cn, toPersianDigits } from '@/lib/utils';
+import { cn, formatFaNumber } from '@/lib/utils';
 import type { ServiceInput } from '@/store/useBarberSignupStore';
 import { useBarberSignupStore } from '@/store/useBarberSignupStore';
 
@@ -139,11 +139,11 @@ export default function BarbaerStep4({ onSubmit }: Step4Props) {
         toast.error('مبلغ بیعانه باید بین ۱۰۰ هزار تومان تا ۳۰٪ مبلغ کل باشد.');
       } else if (hasTooHighPrice) {
         toast.error(
-          `قیمت هر خدمت حداکثر ${toPersianDigits(MAX_SERVICE_PRICE)} تومان است.`,
+          `قیمت هر خدمت حداکثر ${formatFaNumber(MAX_SERVICE_PRICE)} تومان است.`,
         );
       } else {
         toast.error(
-          `لطفاً نام، مبلغ کل (بین ${toPersianDigits(MIN_SERVICE_PRICE)} تومان تا ${toPersianDigits(MAX_SERVICE_PRICE)} تومان) و مدت زمان همه خدمات را به درستی وارد کنید.`,
+          `لطفاً نام، مبلغ کل (بین ${formatFaNumber(MIN_SERVICE_PRICE)} تومان تا ${formatFaNumber(MAX_SERVICE_PRICE)} تومان) و مدت زمان همه خدمات را به درستی وارد کنید.`,
         );
       }
 

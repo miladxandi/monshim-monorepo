@@ -22,9 +22,9 @@ import {
   MIN_SERVICE_PRICE,
 } from 'src/common/pricing-band';
 import {
+  formatFaMoney,
   NormalizeDigits,
   NormalizeNumber,
-  toPersianDigits,
 } from 'src/common/utils/digits.util';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 
@@ -37,10 +37,10 @@ class ServiceInputDto {
   @IsNumber()
   @IsNotEmpty()
   @Min(MIN_SERVICE_PRICE, {
-    message: `حداقل مبلغ هر خدمت ${toPersianDigits(MIN_SERVICE_PRICE)} تومان است`,
+    message: `حداقل مبلغ هر خدمت ${formatFaMoney(MIN_SERVICE_PRICE)} تومان است`,
   })
   @Max(MAX_SERVICE_PRICE, {
-    message: `حداکثر مبلغ هر خدمت ${toPersianDigits(MAX_SERVICE_PRICE)} تومان است`,
+    message: `حداکثر مبلغ هر خدمت ${formatFaMoney(MAX_SERVICE_PRICE)} تومان است`,
   })
   price: number;
 
@@ -48,10 +48,10 @@ class ServiceInputDto {
   @NormalizeNumber()
   @IsNumber()
   @Min(MIN_DEPOSIT_PRICE, {
-    message: `حداقل مبلغ بیعانه ${toPersianDigits(MIN_DEPOSIT_PRICE)} تومان است`,
+    message: `حداقل مبلغ بیعانه ${formatFaMoney(MIN_DEPOSIT_PRICE)} تومان است`,
   })
   @Max(MAX_SERVICE_PRICE, {
-    message: `حداکثر مبلغ بیعانه ${toPersianDigits(MAX_SERVICE_PRICE)} تومان است`,
+    message: `حداکثر مبلغ بیعانه ${formatFaMoney(MAX_SERVICE_PRICE)} تومان است`,
   })
   depositPrice?: number;
 

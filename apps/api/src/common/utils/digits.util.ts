@@ -46,6 +46,20 @@ export function toPersianDigits(input: number | string): string {
   return String(input).replace(/\d/g, digit => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
 }
 
+const FA_MONEY_FORMATTER = new Intl.NumberFormat('fa-IR');
+
+/**
+ * Money amounts as Persian digits with thousands grouping — for user-visible
+ * text only, never for computation.
+ *
+ * `toPersianDigits` only substitutes glyphs, so a ceiling renders as eight
+ * consecutive digits. Grouping keeps band boundaries readable, which is why
+ * price messages use this instead of the plain digit map.
+ */
+export function formatFaMoney(input: number): string {
+  return FA_MONEY_FORMATTER.format(input);
+}
+
 /**
  * دکوراتور DTO برای تبدیل ارقام فارسی/عربی به انگلیسی در فیلدهای رشته‌ای
  */

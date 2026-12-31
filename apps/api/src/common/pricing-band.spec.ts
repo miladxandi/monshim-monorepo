@@ -1,3 +1,6 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import {
@@ -7,6 +10,33 @@ import {
   pricingBand,
 } from 'src/common/pricing-band';
 import { CreateServiceDto } from 'src/services/dto/create-service.dto';
+
+const GATE_SQL = path.join(
+  __dirname,
+  '..',
+  '..',
+  'sql',
+  'PRE-DEPLOY-CHECK.sql',
+);
+
+/**
+ * The money-column statement inside the pre-deploy gate. Splitting on `;` keeps
+ * this test bound to the statement rather than to its line numbers or comments.
+ */
+function moneyGateStatement(): string {
+  const sql = fs.readFileSync(GATE_SQL, 'utf8');
+  const statement = sql
+    .split(';')
+    .find(
+      chunk => chunk.includes('q.pair') && chunk.includes('SUBSTRING_INDEX'),
+    );
+  if (!statement) {
+    throw new Error(
+      'PRE-DEPLOY-CHECK.sql no longer contains the money-column statement this spec binds',
+    );
+  }
+  return statement;
+}
 
 /**
  * Guards the price band against the failure class that reached `main` twice:
@@ -71,5 +101,46 @@ describe('shared price band', () => {
     const errors = await validate(belowFloor);
     const priceError = errors.find(e => e.property === 'price');
     expect(Object.keys(priceError?.constraints ?? {})).toContain('min');
+  });
+
+  it('binds the gate SQL demands to the contract instead of a second copy', () => {
+    const statement = moneyGateStatement();
+
+    const scaleDemand = statement.match(/NUMERIC_SCALE\s*<>\s*(\d+)/);
+    const digitsDemand = statement.match(
+      /NUMERIC_PRECISION\s*-\s*(?:\w+\.)?NUMERIC_SCALE\s*<\s*(\d+)/,
+    );
+    expect(scaleDemand).not.toBeNull();
+    expect(digitsDemand).not.toBeNull();
+
+    expect(Number(scaleDemand?.[1])).toBe(pricingBand.storage.scale);
+    expect(Number(digitsDemand?.[1])).toBe(
+      String(pricingBand.servicePrice.max).length,
+    );
+  });
+
+  it('asserts the scale as well as the integer digits', () => {
+    const statement = moneyGateStatement();
+    expect(statement).toContain('WRONG_SCALE');
+    expect(statement).toContain("'decimal'");
+  });
+
+  it('covers exactly the money columns named by the contract', () => {
+    const statement = moneyGateStatement();
+    const pairs = [...statement.matchAll(/'(\w+)\.(\w+)'/g)].map(
+      m => `${m[1]}.${m[2]}`,
+    );
+    expect(new Set(pairs)).toEqual(new Set(pricingBand.storage.columns));
+  });
+
+  it('keeps the migration runner able to scrape these requirements', () => {
+    const sql = fs.readFileSync(GATE_SQL, 'utf8');
+    // Same expression as apps/api/scripts/apply-migrations.js.
+    const scraped = new Set(
+      [...sql.matchAll(/'(\w+)\.(\w+)[^']*'/g)].map(m => `${m[1]}.${m[2]}`),
+    );
+    for (const column of pricingBand.storage.columns) {
+      expect(scraped.has(column)).toBe(true);
+    }
   });
 });

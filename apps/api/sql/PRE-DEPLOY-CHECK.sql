@@ -442,45 +442,34 @@ WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_subscriptions'
 -- on bookings, because booking.service.ts copies the service price onto the
 -- booking row (`bookings.price` is DECIMAL(10,2) as well).
 --
--- Rule enforced: the price band in packages/contracts/pricing/band.json needs at
--- least 8 integer digits, i.e. NUMERIC_PRECISION - NUMERIC_SCALE >= 8, on every
--- column of the service -> booking price path.
+-- Rule enforced per money column of the service -> booking price path:
+--   DATA_TYPE = 'decimal', NUMERIC_SCALE = 2, and
+--   NUMERIC_PRECISION - NUMERIC_SCALE >= 8 (the band's integer digits).
 --
--- Expected status: OK. WRONG_TYPE / TOO_NARROW / MISSING means the live schema no
--- longer matches the contract: stop the deploy and reconcile either the migration
--- or the band. Do not "fix" it by widening one table only.
+-- These three literals (2, 8) are the only numbers in this file that describe the
+-- band. They are NOT the source of truth: packages/contracts/pricing/band.json is.
+-- apps/api/src/common/pricing-band.spec.ts parses this statement and fails when the
+-- demanded digits stop equalling String(band.servicePrice.max).length, when the
+-- demanded scale stops equalling storage.scale, or when the pair list below stops
+-- matching storage.columns. Change the band, and the test that protects this file
+-- turns red instead of this gate silently going stale.
+--
+-- Expected status: OK. WRONG_TYPE / WRONG_SCALE / TOO_NARROW / MISSING means the live
+-- schema no longer matches the contract: stop the deploy and reconcile either the
+-- migration or the band. Do not "fix" it by widening one table only.
 -- ============================================================================
-SELECT 'bookings.price = decimal, >=8 integer digits' AS requirement,
+SELECT q.pair AS requirement,
        CASE
-         WHEN COUNT(*) = 0 THEN 'MISSING'
-         WHEN MAX(DATA_TYPE) <> 'decimal' THEN 'WRONG_TYPE'
-         WHEN MAX(NUMERIC_PRECISION - NUMERIC_SCALE) < 8 THEN 'TOO_NARROW'
+         WHEN c.COLUMN_NAME IS NULL THEN 'MISSING'
+         WHEN c.DATA_TYPE <> 'decimal' THEN 'WRONG_TYPE'
+         WHEN c.NUMERIC_SCALE <> 2 THEN 'WRONG_SCALE'
+         WHEN c.NUMERIC_PRECISION - c.NUMERIC_SCALE < 8 THEN 'TOO_NARROW'
          ELSE 'OK'
        END AS status
-FROM INFORMATION_SCHEMA.COLUMNS
-WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings'
-  AND COLUMN_NAME = 'price'
-
-UNION ALL
-SELECT 'service.price = decimal, >=8 integer digits',
-       CASE
-         WHEN COUNT(*) = 0 THEN 'MISSING'
-         WHEN MAX(DATA_TYPE) <> 'decimal' THEN 'WRONG_TYPE'
-         WHEN MAX(NUMERIC_PRECISION - NUMERIC_SCALE) < 8 THEN 'TOO_NARROW'
-         ELSE 'OK'
-       END
-FROM INFORMATION_SCHEMA.COLUMNS
-WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'service'
-  AND COLUMN_NAME = 'price'
-
-UNION ALL
-SELECT 'service.depositPrice = decimal, >=8 integer digits',
-       CASE
-         WHEN COUNT(*) = 0 THEN 'MISSING'
-         WHEN MAX(DATA_TYPE) <> 'decimal' THEN 'WRONG_TYPE'
-         WHEN MAX(NUMERIC_PRECISION - NUMERIC_SCALE) < 8 THEN 'TOO_NARROW'
-         ELSE 'OK'
-       END
-FROM INFORMATION_SCHEMA.COLUMNS
-WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'service'
-  AND COLUMN_NAME = 'depositPrice';
+FROM (SELECT 'bookings.price' AS pair
+      UNION ALL SELECT 'service.price'
+      UNION ALL SELECT 'service.depositPrice') q
+LEFT JOIN INFORMATION_SCHEMA.COLUMNS c
+  ON c.TABLE_SCHEMA = DATABASE()
+ AND c.TABLE_NAME = SUBSTRING_INDEX(q.pair, '.', 1)
+ AND c.COLUMN_NAME = SUBSTRING_INDEX(q.pair, '.', -1);
